@@ -1,21 +1,65 @@
+# Public operations ---------------------------------------------------------
+
+# Reference preparation ---------------------------------------------------------
+
+#' Prepare reference lookups for reuse across submissions
+#' @param references Named list of reference snapshots accepted by [`validate_data()`][form.validation::validate_data].
+#' @param ids Character vector identifying reference snapshots to prepare.
+#'   Defaults to all supplied names.
+#' @return The supplied list with a private attribute containing shared indexes.
+#'   Snapshot values, aliases, versions, and existing attributes are preserved.
+#' @details Prepare once after loading a batch's reference snapshots, then pass
+#'   the result to each [`validate_data()`][form.validation::validate_data] call. No data is read or rewritten.
+#'   Indexes include canonical codes and validated aliases. Missing or malformed
+#'   snapshots are recorded, but signal incomplete or failed execution only when
+#'   an eligible reference rule runs after the structure gate. Unused references
+#'   do not fail a submission. Changed snapshots are detected and prepared anew
+#'   by the engine; call this function again to share the updated preparation.
+#' @examples
+#' # Prepare refs.
+#' reference_values <- prepare_validation_reference_indexes(list(stations = list(
+#'   values = c("001", "002"))))
+#' # Display the returned values.
+#' reference_values$stations$values
+#' @export
+prepare_validation_reference_indexes <- function(references, ids = names(references)) {
+  named_list(references, "references")
+  if (is.null(ids)) ids <- character()
+  if (!is.character(ids) || anyNA(ids) || any(!nzchar(ids))) {
+    stop("ids must contain nonempty reference names", call. = FALSE)
+  }
+  ids <- unique(ids)
+  prepared <- lapply(ids, function(id) {
+    snapshot <- references[[id]]
+    outcome <- tryCatch(list(exact = snapshot_index(id, snapshot, FALSE),
+                             folded = snapshot_index(id, snapshot, TRUE)),
+                        error = function(e) list(error = e))
+    c(list(snapshot = snapshot), outcome)
+  })
+  attr(references, "validation_indexes") <- stats::setNames(prepared, ids)
+  references
+}
+
+# Execution ---------------------------------------------------------
+
 #' Execute a validation plan against supplied worksheet data
 #'
 #' Run structural checks first. Field and business checks run only when the
 #' complete structure stage passes. No workbook readers, network lookups, or
 #' report rendering are invoked. Data, references, and configuration are caller-owned.
-#' @param plan A plan from [`validation_plan()`][form.validation::validation_plan] or [`read_validation_rules()`][form.validation::read_validation_rules].
+#' @param plan A plan from [`create_validation_plan()`][form.validation::create_validation_plan] or [`read_validation_plan_from_rules()`][form.validation::read_validation_plan_from_rules].
 #'   Optional caller-owned `plan$metadata` is retained in the result unchanged.
 #' @param data Named list of data frames or two-dimensional matrices, keyed by
 #'   exact workbook sheet names. Retain all physical preamble rows.
 #'   Column names and row names have no validation meaning. Use list columns or
 #'   list matrices when a column contains mixed types; no implicit coercion is performed.
-#' @param references Named list of snapshots. Each snapshot has `values` (a vector
-#'   or list of string codes) and may include a caller-owned `version` label.
-#'   Optional `aliases` map alternate codes to canonical `values`; both are accepted.
-#'   Alias targets must exist in `values`; submitted values are not rewritten.
+#' @param references Named list of prepared indexes from
+#'   `form.model::prepare_model_references()`, or lists containing `values`
+#'   (string codes) and an optional `version` label. Catalogue-owned aliases
+#'   are applied automatically by prepared indexes; submitted values are not rewritten.
 #'   Missing snapshots make affected rules incomplete; malformed snapshot values
-#'   make them fail execution. Use [`prepare_validation_references()`][form.validation::prepare_validation_references] to reuse
-#'   checked code-list keys across submissions.
+#'   make them fail execution. Use [`prepare_validation_reference_indexes()`][form.validation::prepare_validation_reference_indexes] to reuse
+#'   checked reference keys across submissions.
 #' @param source One diagnostic label identifying the input file or submission.
 #' @param config Named list with optional `blank_strings` (default `FALSE`),
 #'   `allow_extra_sheets` (default `TRUE`), and `custom` (default empty list).
@@ -71,28 +115,46 @@
 #' malformed callback results, and missing prerequisites are returned in execution
 #' records rather than being confused with submitted-data validation failures.
 #' @examples
-#' model <- form.model::read_form_model("examples/survey-form.yaml", "form.model")
-#' plan <- validation_plan(model)
-#' data <- list(Metadata = matrix(vector("list", 15), 5, 3),
+#' # Load the requested form model.
+#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' # Read the named reference lookup settings.
+#' reference_configuration <- form.model::read_reference_configuration(
+#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' # Resolve reference lookups without changing the original form model.
+#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
+#'   form_model_definition, reference_configuration)
+#' # Prepare the validation rules and their execution order.
+#' validation_plan <- create_validation_plan(reference_resolved_form_model)
+#' # Prepare submission data.
+#' submission_data <- list(Metadata = matrix(vector("list", 15), 5, 3),
 #'              Observations = matrix(vector("list", 66), 6, 11))
-#' data$Metadata[[2, 3]] <- "001"
-#' data$Metadata[[3, 3]] <- "2026-10-03"
-#' data$Observations[5, ] <- as.list(c(
+#' # Set the submission identifier in its declared cell.
+#' submission_data$Metadata[[2, 3]] <- "001"
+#' # Set the submission date in its declared cell.
+#' submission_data$Metadata[[3, 3]] <- "2026-10-03"
+#' # Populate the observation header row.
+#' submission_data$Observations[5, ] <- as.list(c(
 #'   "STATION", "COUNT", "LENGTH", "UNIT", "ACTIVE", "OBSERVED_AT", "LATITUDE",
 #'   "LONGITUDE", "OBSERVATION_ID", "QUALITY", "OBSERVER"))
-#' data$Observations[6, ] <- list(
+#' # Populate one observation record.
+#' submission_data$Observations[6, ] <- list(
 #'   "001", 2L, NULL, NULL, TRUE, "2026-10-03T12:00:00Z",
 #'   -20.5, 55.5, "OBS-001", 1L, "ALICE")
-#' refs <- list(
-#'   observers = list(values = "ALICE"),
-#'   stations = list(values = c("001", "002"), version = "1"))
-#' result <- validate_data(plan, data, refs, source = "sample.xlsx")
-#' result
-#' result$findings
+#' # Prepare refs.
+#' reference_values <- list(
+#'   "code_lists/observers/code" = list(values = "ALICE"),
+#'   "code_lists/stations/code" = list(values = c("001", "002"), version = "1"))
+#' # Execute validation using the prepared rules and reference values.
+#' validation_result <- validate_data(
+#'   validation_plan, submission_data, reference_values, source = "sample.xlsx")
+#' # Display the returned values.
+#' validation_result
+#' # Display the validation findings.
+#' validation_result$findings
 #' @export
 validate_data <- function(plan, data, references = list(), source = "<data>", config = list(), prepare_data = NULL) {
   if (!inherits(plan, "validation_plan") || !is.list(plan$rules) || !length(plan$rules)) {
-    stop("plan must come from validation_plan()", call. = FALSE)
+    stop("plan must come from create_validation_plan()", call. = FALSE)
   }
   if (!is.null(prepare_data) && !is.function(prepare_data)) stop("prepare_data must be a function or NULL", call. = FALSE)
   named_list(data, "data")
@@ -202,34 +264,129 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
                  structure_passed = structure_passed, findings = findings,
                  execution = execution, model = form.model::form_metadata(plan$model),
                  source = source, rules_version = plan$rules_version,
-                 metadata = plan$metadata, reference_provenance = attr(references, "provenance")), class = "validation_result")
+                 metadata = plan$metadata, reference_lookups = reference_evidence_definitions(plan$model), reference_provenance = attr(references, "provenance")), class = "validation_result")
 }
 
-#' Normalize explicit execution options
-#' @param config Named list of supported options.
-#' @return A list with both Boolean policies and a custom options list.
-#' @keywords internal
-execution_config <- function(config) {
-  named_list(config, "config")
-  result <- list(blank_strings = FALSE, allow_extra_sheets = TRUE, custom = list())
-  if (length(setdiff(names(config), names(result)))) stop("Unsupported configuration keys", call. = FALSE)
-  for (key in names(config)) result[key] <- config[key]
-  for (key in c("blank_strings", "allow_extra_sheets")) {
-    if (!is.logical(result[[key]]) || length(result[[key]]) != 1L || is.na(result[[key]])) {
-      stop(key, " must be TRUE or FALSE", call. = FALSE)
+# Findings ---------------------------------------------------------
+
+#' Create one finding for a custom rule
+#'
+#' Describe one validation failure. The runner adds the rule ID, severity, and
+#' source label; callbacks cannot override those fields. Combine findings with
+#' `rbind()`, or return `NULL` when a rule finds no problem.
+#' @param message One nonempty explanation of the problem.
+#' @param sheet Workbook sheet name, or `NA_character_` for a whole-input finding.
+#' @param field Model field ID, or `NA_character_` when not applicable.
+#' @param row,column One-based physical coordinates, or `NA_integer_`.
+#' @param value,expected Relevant actual and expected values. Stored unchanged
+#'   in list columns, including `NULL`, dates, and vectors.
+#' @return A one-row data frame with `message`, `sheet`, `field`, `row`, `column`,
+#'   `value`, and `expected`. It is the return contract for custom rule callbacks.
+#' @examples
+#' # Display the returned values.
+#' create_validation_finding("Count exceeds capacity", sheet = "Observations",
+#'                    field = "count", row = 2, column = 3,
+#'                    value = 12L, expected = 10L)
+#' @export
+create_validation_finding <- function(message, sheet = NA_character_, field = NA_character_,
+                               row = NA_integer_, column = NA_integer_,
+                               value = NULL, expected = NULL) {
+  text_value(message, "message")
+  for (name in c("sheet", "field")) {
+    x <- get(name)
+    if (!is.character(x) || length(x) != 1L || (!is.na(x) && !nzchar(x))) {
+      stop(name, " must be a name or NA_character_", call. = FALSE)
     }
   }
-  named_list(result$custom, "config$custom")
+  for (name in c("row", "column")) {
+    x <- get(name)
+    if (!is.numeric(x) || length(x) != 1L ||
+        (!is.na(x) && (!is.finite(x) || x < 1 || x != floor(x) || x > .Machine$integer.max))) {
+      stop(name, " must be a positive integer or NA_integer_", call. = FALSE)
+    }
+  }
+  result <- data.frame(message = message, sheet = sheet, field = field,
+                       row = as.integer(row), column = as.integer(column),
+                       stringsAsFactors = FALSE)
+  result$value <- I(list(value))
+  result$expected <- I(list(expected))
   result
 }
+
+#' Create a batch of findings without constructing individual rows
+#' @param message Character messages, one or one per finding.
+#' @param row Physical row numbers; their length determines the number of findings.
+#' @param sheet,field Character names or `NA`, one or one per finding.
+#' @param column Physical column numbers or `NA`, one or one per finding.
+#' @param value,expected Lists of original values, one or one per finding.
+#'   Wrap a shared vector or structured expectation in `list(...)`.
+#' @return A finding data frame with the same columns as [`create_validation_finding()`][form.validation::create_validation_finding].
+#'   Empty `row` produces an empty finding table. Values and order are preserved.
+#' @examples
+#' # Display the returned values.
+#' create_validation_findings("Unknown code", row = c(6L, 9L), sheet = "Observations",
+#'   field = "station", column = 1L, value = list("X", "Y"), expected = list("stations"))
+#' @export
+create_validation_findings <- function(message, row, sheet = NA_character_, field = NA_character_,
+                                column = NA_integer_, value = list(NULL), expected = list(NULL)) {
+  n <- length(row)
+  # Recycle a finding column to the row count
+  # @param x Vector or list of length one or the target finding count.
+  # @return Unnamed values matching the finding count; other lengths raise an error.
+  recycle <- function(x) {
+    if (length(x) == n) return(unname(x))
+    if (length(x) == 1L) return(rep(x, n))
+    stop("Finding columns must have length one or length(row)", call. = FALSE)
+  }
+  if (!is.list(value) || !is.list(expected) || is.data.frame(value) || is.data.frame(expected)) {
+    stop("value and expected must be lists", call. = FALSE)
+  }
+  result <- data.frame(message = recycle(message), sheet = recycle(sheet), field = recycle(field),
+                       row = row, column = recycle(column), stringsAsFactors = FALSE)
+  result$value <- I(recycle(value))
+  result$expected <- I(recycle(expected))
+  check_findings(result)
+}
+
+#' Signal that a rule lacks information needed to finish
+#'
+#' Use inside a custom rule when its prerequisites are unavailable. The runner
+#' records incomplete execution, rather than treating unverified data as valid.
+#' Ordinary errors and warnings are recorded as failed execution instead.
+#' @param message One nonempty explanation of the missing prerequisite.
+#' @param sheet,field Optional nonempty source identifiers locating the incomplete
+#'   check. A field may identify a missing declaration, not a field in the model.
+#' @return Does not return; signals a `validation_incomplete` error condition.
+#' @examples
+#' # Display the returned values.
+#' tryCatch(signal_validation_incomplete("Reference snapshot unavailable"),
+#'          validation_incomplete = function(e) conditionMessage(e))
+#' @export
+signal_validation_incomplete <- function(message, sheet = NULL, field = NULL) {
+  text_value(message, "message")
+  if (!is.null(sheet)) text_value(sheet, "sheet")
+  if (!is.null(field)) text_value(field, "field")
+  stop(structure(list(message = message, call = NULL, sheet = sheet, field = field),
+                 class = c("validation_incomplete", "error", "condition")))
+}
+
+# Result display ---------------------------------------------------------
 
 #' Print a validation result summary
 #' @param x A result from [`validate_data()`][form.validation::validate_data].
 #' @param ... Additional arguments, currently ignored.
 #' @return `x`, invisibly. Writes the status and finding/execution counts.
 #' @examples
-#' model <- form.model::read_form_model("examples/survey-form.yaml", "form.model")
-#' print(validate_data(validation_plan(model), list()))
+#' # Load the requested form model.
+#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' # Read the named reference lookup settings.
+#' reference_configuration <- form.model::read_reference_configuration(
+#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' # Resolve reference lookups without changing the original form model.
+#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
+#'   form_model_definition, reference_configuration)
+#' # Prepare the validation rules and their execution order.
+#' print(validate_data(create_validation_plan(reference_resolved_form_model), list()))
 #' @export
 print.validation_result <- function(x, ...) {
   cat("<validation_result> ", x$status, "\n", sep = "")

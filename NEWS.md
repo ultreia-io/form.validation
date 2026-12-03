@@ -1,3 +1,11 @@
+# form.validation 0.8.0
+
+* [feature] Clarify the public function names for reading workbooks, loading rules, preparing data and publishing reports. Recreate saved batch plans that call the former names.
+* [feature] Use separate catalogue configuration and source files through form.model.
+* [docs] Update the validation guides and publish only public help on the website.
+* [dependencies] Require form.model 0.8.0 from its GitHub release.
+* [build] Show archive creation and R CMD check as separate CI steps.
+
 # form.validation 0.7.0
 
 * [feature] Rename public functions to clarify their actions; remove the former API names.

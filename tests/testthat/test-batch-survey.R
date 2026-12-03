@@ -3,7 +3,7 @@ test_that('a survey batch freezes inputs and prepares reports from saved results
   input_dir <- file.path(root, 'input')
   dir.create(input_dir)
   source <- file.path(input_dir, 'survey.xlsx')
-  file.copy(form.model::form_resource('examples/survey/form.xlsx', 'form.model'), source)
+  file.copy(form.model::resolve_package_resource_path('examples/survey/form.xlsx', 'form.model'), source)
   model <- upstream_model()
   references <- list("code_lists/stations/code" = list(values = c('ST01', 'ST02')),
     "code_lists/observers/code" = list(values = c('observer-1', 'observer-2')),
@@ -22,7 +22,7 @@ test_that('a survey batch freezes inputs and prepares reports from saved results
   expect_true('sheet/Samples/primary_key_present' %in% saved$findings$rule_id)
   reports <- write_validation_batch_reports(plan)
   expect_true(dir.exists(reports))
-  publication <- write_validation_batch_publication(plan, comment = 'Survey batch')
+  publication <- prepare_validation_batch_publication(plan, comment = 'Survey batch')
   expect_true(file.exists(file.path(publication, 'index.html')))
   expect_true(file.exists(file.path(publication, '2026', 'survey.xlsx', 'index.html')))
   manifest <- jsonlite::read_json(paste0(publication, '.json'), simplifyVector = TRUE)
@@ -36,7 +36,7 @@ test_that('a changed planned workbook is rejected before validation', {
   root <- withr::local_tempdir()
   input_dir <- file.path(root, 'input'); dir.create(input_dir)
   source <- file.path(input_dir, 'survey.xlsx')
-  file.copy(form.model::form_resource('examples/survey/form.xlsx', 'form.model'), source)
+  file.copy(form.model::resolve_package_resource_path('examples/survey/form.xlsx', 'form.model'), source)
   model <- upstream_model()
   files <- data.frame(path = source, relative = 'survey.xlsx', job = 'survey')
   jobs <- data.frame(id = 'survey', resource = 'survey', plan = 'survey')

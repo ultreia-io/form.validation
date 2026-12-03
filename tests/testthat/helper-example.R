@@ -1,9 +1,8 @@
 resolved_fixture_model <- function(definition) {
   model <- form.model::as_form_model(definition)
-  configuration <- form.model::read_reference_configuration(
-    system.file("examples", "survey", "references.yaml", package = "form.model"))
+  configuration <- read_upstream_catalogues()
   configuration$catalogues$code_lists$tables$sites <- list(code = list(matching = "exact", ignore_case = TRUE))
-  form.model::resolve_reference_lookups(model, configuration)
+  form.model::resolve_form_catalogue_lookups(model, configuration)
 }
 
 # Synthetic unit fixture; the installed example is owned exclusively by form.model.
@@ -38,9 +37,13 @@ validate_fixture <- function(data = fixture_data(), references = fixture_referen
   validate_data(create_validation_plan(model, rules), data, references, source = "submission.xlsx", config = config)
 }
 
-upstream_model <- function() form.model::resolve_reference_lookups(
-  form.model::read_form_model("examples/survey/form.yaml", "form.model"),
-  form.model::read_reference_configuration(system.file("examples", "survey", "references.yaml", package = "form.model")))
+read_upstream_catalogues <- function() {
+  survey <- system.file("examples", "survey", "catalogues", "target", package = "form.model", mustWork = TRUE)
+  form.model::read_catalogues_configuration(file.path(survey, "catalogues-configuration.yaml"))
+}
+
+upstream_model <- function() form.model::resolve_form_catalogue_lookups(
+  form.model::read_form_model("examples/survey/form.yaml", "form.model"), read_upstream_catalogues())
 upstream_references <- function() list(
   "code_lists/observers/code" = list(values = "ALICE"),
   "code_lists/stations/code" = list(values = c("001", "002")),

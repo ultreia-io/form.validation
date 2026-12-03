@@ -25,7 +25,7 @@ test_that("CSV preserves values and combines validation and execution problems",
   directory <- tempfile()
   rule_files <- rule_paths()
   on.exit({ unlink(directory, recursive = TRUE); unlink(dirname(rule_files[[1L]]), recursive = TRUE) })
-  plan <- read_validation_plan_from_rules(rule_files, fixture_model())
+  plan <- read_validation_plan_from_rulesets(rule_files, fixture_model())
   plan$rules <- c(plan$rules, list(
     create_validation_rule("business/text", function(...) create_validation_finding('Review "é", please\nnext line',
       value = "001", expected = list("a,b", "m", NULL)), severity = "info"),
@@ -75,7 +75,7 @@ test_that("prepared exports retain findings and add report metadata", {
     expected = list("001", "a,b", NULL)), severity = "info")
   result <- validate_fixture(references = list(), rules = list(rule))
   original <- write_validation_results_csv(result, file.path(directory, "original"))
-  report <- prepare_validation_report(result, fixture_model())
+  report <- prepare_validation_report_data(result, fixture_model())
   shared <- write_validation_results_csv(report, file.path(directory, "shared"))
   raw <- read_output(original[["findings"]])
   prepared <- read_output(shared[["findings"]])

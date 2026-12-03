@@ -1,6 +1,6 @@
 test_that('the bundled survey exposes hierarchy and field-rule failures', {
   model <- upstream_model()
-  path <- form.model::form_resource('examples/survey/form.xlsx', 'form.model')
+  path <- form.model::resolve_package_resource_path('examples/survey/form.xlsx', 'form.model')
   plan <- create_validation_plan(model)
   references <- list("code_lists/stations/code" = list(values = c('ST01', 'ST02')),
     "code_lists/observers/code" = list(values = c('observer-1', 'observer-2')),
@@ -24,13 +24,13 @@ test_that('the bundled survey exposes hierarchy and field-rule failures', {
   expect_identical(baseline$findings$severity[baseline$findings$rule_id == 'sheet/Notes/at_least_one'], 'warning')
   expect_false(any(baseline$findings$sheet == 'Notes' & baseline$findings$row %in% c(10L, 11L, 12L)))
 
-  data <- read_workbook_data(path, function(stage, expression) force(expression))
+  data <- read_workbook_cells(path, function(stage, expression) force(expression))
   data$Samples[[6, 4]] <- 20
   data$Samples[[7, 1]] <- 'MISSING'
   data$Measurements[[9, 4]] <- 3
   data$Equipment[[7, 2]] <- 'SER-100'
   changed <- validate_data(plan, data, references,
-    prepare_data = function(grids) prepare_validation_data(grids, model))
+    prepare_data = function(grids) convert_form_field_values(grids, model))
   errors <- changed$findings[changed$findings$severity == 'error', ]
   for (rule in c('field/Samples.minimum_length/maximum_field', 'sheet/Samples/parent_key',
                  'field/Measurements.reading_no/sequence', 'field/Equipment.serial/unique')) {

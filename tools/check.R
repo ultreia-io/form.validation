@@ -34,8 +34,5 @@ local({
 run_command(r_executable, c("CMD", "check", "--as-cran", "--output=build",
   shQuote(file.path("build", package_archive))))
 
-# Prepare example downloads and the licence for the website.
-run_command(rscript_executable, "tools/prepare-site-assets.R")
-
-# Build the website with standard pkgdown.
-run_command(rscript_executable, c("-e", shQuote("pkgdown::build_site()")))
+# Build the website and publish the public help topics.
+run_command(rscript_executable, "tools/build-site.R")

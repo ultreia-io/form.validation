@@ -95,9 +95,9 @@ test_that("all structure finishes before fields and business, and alone gates co
 test_that("failed or incomplete structural execution never invokes callbacks", {
   calls <- 0L
   callback <- create_validation_rule("business/counter", function(...) { calls <<- calls + 1L; NULL })
-  original <- form.validation:::run_builtin
+  original <- form.validation:::run_generated_structure_check
   for (problem in c("incomplete", "failed")) {
-    local_mocked_bindings(run_builtin = function(rule, context) {
+    local_mocked_bindings(run_generated_structure_check = function(rule, context) {
       if (rule$id == "workbook/sheets") {
         if (problem == "incomplete") signal_validation_incomplete("Structure unavailable")
         stop("Structure failed")

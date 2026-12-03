@@ -76,14 +76,14 @@ test_that("row constraints round-trip generated YAML and reject stale definition
   paths <- file.path(directory, c("structure.yaml", "generated.yaml"))
   model <- row_constraint_model()
   write_validation_rules(model, paths[[1]], paths[[2]], version = "1")
-  loaded <- read_validation_plan_from_rules(paths, model)
+  loaded <- read_validation_plan_from_rulesets(paths, model)
   expect_identical(loaded$rules, create_validation_plan(model)$rules)
   expect_identical(validate_data(loaded, row_constraint_data())$findings,
     validate_data(create_validation_plan(model), row_constraint_data())$findings)
   d <- form.model::form_definition(model)
   d$sheets$Details$at_least_one$severity <- "error"
-  expect_error(read_validation_plan_from_rules(paths, form.model::as_form_model(d)), "differs from model")
+  expect_error(read_validation_plan_from_rulesets(paths, form.model::as_form_model(d)), "differs from model")
   d <- form.model::form_definition(model)
   d$sheets$Details$unique_key <- list("category")
-  expect_error(read_validation_plan_from_rules(paths, form.model::as_form_model(d)), "differs from model")
+  expect_error(read_validation_plan_from_rulesets(paths, form.model::as_form_model(d)), "differs from model")
 })

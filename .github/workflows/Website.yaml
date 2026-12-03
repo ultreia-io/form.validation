@@ -114,8 +114,7 @@ jobs:
       - name: Build pkgdown site
         shell: Rscript {0}
         run: |
-          source("tools/prepare-site-assets.R")
-          pkgdown::build_site()
+          source("tools/build-site.R")
           file.create("docs/.nojekyll")
 
       # Load the repository's Pages configuration for deployment.

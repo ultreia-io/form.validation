@@ -33,11 +33,12 @@ form_model_definition <- form.model::read_form_model("examples/survey/form.yaml"
 
 ```{r}
 # Read the catalogue sources and lookup settings for the survey references.
-reference_configuration <- form.model::read_reference_configuration(
-  system.file("examples", "survey", "references.yaml", package = "form.model"))
+catalogue_configuration <- form.model::read_catalogues_configuration(
+    system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+    sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 # Retrieve the reference tables selected by the form model using the configured sources.
-reference_preparation <- form.model::prepare_model_references(
-  form_model_definition, reference_configuration)
+reference_preparation <- form.model::prepare_form_catalogue_lookups(
+  form_model_definition, catalogue_configuration)
 # Retain the reference values for the validation examples below.
 reference_values <- reference_preparation$references
 ```
@@ -52,7 +53,7 @@ validation_callbacks <- new.env(parent = baseenv())
 # Load the business callback used by the validation process.
 sys.source(file.path(validation_directory, "business.R"), validation_callbacks)
 # Prepare validation using the resolved form model; the original definition remains unchanged.
-validation_rule_plan <- read_validation_plan(
+validation_rule_plan <- read_validation_plan_from_process(
   file.path(validation_directory, "validation.yaml"), reference_preparation$model,
   checks = list(total_count = validation_callbacks$total_count))
 ```
@@ -66,7 +67,7 @@ The same catalogues cover the populated form supplied by `form.model`.
 ```{r}
 # Execute validation using the prepared rules and reference values.
 validation_workbook_result <- validate_workbook(
-  form.model::form_resource("examples/survey/form.xlsx", "form.model"),
+  form.model::resolve_package_resource_path("examples/survey/form.xlsx", "form.model"),
   validation_rule_plan, reference_values, log = function(...) NULL
 )
 # Inspect the validation execution status.
@@ -117,7 +118,7 @@ submission_data <- list(
 
 The loader downloads and verifies references. The validation engine receives their values explicitly.
 
-For Excel files, `read_workbook_data()` reads grids while preserving cell types and positions.
+For Excel files, `read_workbook_cells()` reads grids while preserving cell types and positions.
 
 ## Validate and inspect findings
 
@@ -157,7 +158,7 @@ Prepare report data once, then write the CSV files and HTML page into one direct
 # Choose a temporary location for this example.
 output <- tempfile("survey-report-")
 # Prepare report.
-validation_report <- prepare_validation_report(validation_result, form_model_definition)
+validation_report <- prepare_validation_report_data(validation_result, form_model_definition)
 # Write the prepared results to the output directory.
 write_validation_results_csv(validation_report, output)
 # Write the prepared results to the output directory.

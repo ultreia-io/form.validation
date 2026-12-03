@@ -8,7 +8,7 @@ test_that("workbook reading preserves positions and mixed types", {
   openxlsx::writeData(wb, "First", TRUE, colNames = FALSE)
   openxlsx::saveWorkbook(wb, path)
   stages <- character()
-  data <- read_workbook_data(path, function(stage, expression) {
+  data <- read_workbook_cells(path, function(stage, expression) {
     stages <<- c(stages, stage)
     force(expression)
   })
@@ -25,7 +25,7 @@ test_that("workbook reading preserves positions and mixed types", {
 test_that("reading uses cached formula values and treats Excel errors as missing", {
   workbook_path <- test_path("fixtures", "stored-values.xlsx")
   workbook_checksum <- tools::md5sum(workbook_path)
-  workbook_data <- read_workbook_data(workbook_path)
+  workbook_data <- read_workbook_cells(workbook_path)
   expect_identical(workbook_data$Values[[1]][[2]], 42)
   expect_true(is.na(workbook_data$Values[[1]][[3]]))
   expect_true(is.na(workbook_data$Values[[1]][[4]]))
@@ -41,9 +41,9 @@ test_that("Excel dates are prepared only through the explicit conversion policy"
   openxlsx::writeData(wb, "Values", as.POSIXct("2023-01-02 12:00:00", tz = "UTC"),
                       startRow = 2, colNames = FALSE)
   openxlsx::saveWorkbook(wb, path)
-  raw <- read_workbook_data(path)
+  raw <- read_workbook_cells(path)
   expect_s3_class(raw$Values[[1]][[1]], "POSIXct")
-  data <- prepare_validation_data(raw, field_model("date"))
+  data <- convert_form_field_values(raw, field_model("date"))
   expect_identical(data$Values[[1]][[1]], as.Date("2023-01-02"))
   expect_s3_class(data$Values[[1]][[2]], "POSIXct")
   expect_identical(format(data$Values[[1]][[2]], "%H:%M", tz = "UTC"), "12:00")

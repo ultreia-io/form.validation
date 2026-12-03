@@ -84,12 +84,14 @@ jobs:
         id: apt-cache
         uses: ./.github/actions/cache-apt
 
+      - name: Update APT package lists
+        if: matrix.config.container != ''
+        run: apt-get update
+
       # Add R check tools, Ubuntu identification and curl/gpg for the Codecov uploader.
       - name: Install Linux check tools
         if: matrix.config.container != ''
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git qpdf ghostscript lsb-release sudo texinfo xz-utils curl gpg tidy libssl-dev
+        run: apt-get install -y --no-install-recommends git qpdf ghostscript lsb-release sudo texinfo xz-utils curl gpg tidy libssl-dev
 
       # Prefer modern HTML Tidy over the older version supplied by macOS.
       - name: Install HTML Tidy on macOS
@@ -164,6 +166,7 @@ jobs:
           # Preserve installed packages even if a later check fails.
           cache: always
           extra-packages: |
+            any::pkgbuild
             any::rcmdcheck
             any::roxygen2
             ${{ runner.os == 'Linux' && matrix.config.r == 'release' && 'any::xml2' || '' }}
@@ -174,21 +177,45 @@ jobs:
         shell: Rscript {0}
         run: roxygen2::roxygenise()
 
-      # Build and check installation, tests, examples, vignettes and the PDF manual.
-      # Warnings and errors fail the check. Notes remain visible in the results.
-      - name: Check package
-        uses: r-lib/actions/check-r-package@v2.14.0
-        with:
-          args: '"--as-cran"'
-          build_args: 'character()'
-          check-dir: '"build"'
-          error-on: '"warning"'
+      - name: Build the R source archive
+        shell: Rscript {0}
+        run: |
+          dir.create("build", showWarnings = FALSE)
+          pkgbuild::build(dest_path = "build", manual = TRUE, quiet = FALSE)
 
-      # Reject interrupted checks even if the check action reports success.
-      - name: Verify check completion
-        if: always()
+      # Check the same archive the release workflow will publish.
+      - name: Run R CMD check --as-cran
+        shell: Rscript {0}
+        env:
+          _R_CHECK_FORCE_SUGGESTS_: 'false'
+          R_CLI_DYNAMIC: 'false'
+        run: |
+          archives <- list.files("build", pattern = "[.]tar[.]gz$", full.names = TRUE)
+          if (length(archives) != 1L) stop("Expected exactly one R source archive.")
+          rcmdcheck::rcmdcheck(archives[[1L]], args = "--as-cran", check_dir = "build",
+            error_on = "warning", quiet = FALSE)
+
+      # Reject interrupted checks even if rcmdcheck reports success.
+      - name: Verify R CMD check completion
         shell: Rscript {0}
         run: source("tools/check-ci-results.R")
+
+      - name: Show testthat output
+        if: always()
+        run: |
+          if [[ -d build ]]; then
+            echo '::group::testthat output'
+            find build -name 'testthat.Rout*' -exec cat '{}' \; || true
+            echo '::endgroup::'
+          fi
+
+      - name: Upload R CMD check results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: r-check-results-${{ matrix.config.os }}-${{ matrix.config.r }}
+          path: build/
+          if-no-files-found: ignore
 
       # Install coverage tooling from CRAN source, independently of distribution-specific binary availability.
       - name: Install coverage tooling from CRAN

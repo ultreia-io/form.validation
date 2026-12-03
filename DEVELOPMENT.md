@@ -56,14 +56,11 @@ Review coverage gaps for missing behaviour. Check installed resources, runnable 
 
 Run from the package root with website dependencies installed:
 
-``` r
-# Prepare example downloads and the licence from their source files.
-source("tools/prepare-site-assets.R")
-# Build the website with pkgdown.
-pkgdown::build_site()
+```sh
+Rscript tools/build-site.R
 ```
 
-Generated copies in `pkgdown/assets/` are replaced before building. Example sources remain in `inst/examples/`.
+The script prepares example downloads and the licence in `pkgdown/assets/`. The website publishes the public help topics. Internal topics remain available through R help.
 
 ## GitHub Release
 

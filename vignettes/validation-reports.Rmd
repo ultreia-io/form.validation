@@ -13,7 +13,7 @@ After validation, use the result and its form model to create the report:
 
 ```r
 # Prepare report.
-validation_report <- prepare_validation_report(validation_result, form_model_definition)
+validation_report <- prepare_validation_report_data(validation_result, form_model_definition)
 # Write the prepared results to the output directory.
 write_validation_results_csv(validation_report, "report")
 # Write the prepared results to the output directory.
@@ -56,10 +56,10 @@ To regenerate an existing report, pass `overwrite = TRUE` to both writing functi
 # Use relative website links and installed resources in the package guide.
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   # Render links relative to the website article.
-  cat("For multiple forms, use the [batch workflow](../reference/write_validation_batch_plan.html)\nor [aggregate existing reports](../reference/write_validation_report_summary.html).\n")
+  cat("For multiple forms, use the [batch workflow](../reference/write_validation_batch_plan.html)\nor [aggregate existing reports](../reference/write_aggregate_validation_reports.html).\n")
 } else {
   # Point readers to the installed package resources.
-  cat("For multiple forms, use the `?write_validation_batch_plan`\nor `?write_validation_report_summary`.\n")
+  cat("For multiple forms, use the `?write_validation_batch_plan`\nor `?write_aggregate_validation_reports`.\n")
 }
 ```
 
@@ -79,16 +79,16 @@ forms are not treated as duplicates.
 
 Reference evidence uses structured findings and the lookup definitions frozen in the validation result.
 Each catalogue generates its own report without package-specific collector or template code.
-An optional catalogue `label` in `references.yaml` supplies its display name; otherwise its identifier is used.
+An optional catalogue `label` in `catalogues-configuration.yaml` supplies its display name; otherwise its identifier is used.
 Reports include table, lookup, submitted value, severity, reason, snapshot hash and exact source locations.
 Cases from different snapshots remain separate, including in interactive tables.
 
 Catalogue identifiers, labels and safe report folders are saved in prepared evidence schema version 3.
 Publication manifests expose a `catalogue_reports` entry per catalogue and the total `reference_reports` count.
 Old prepared evidence must be regenerated from saved validation results before aggregation.
-Saved results without lookup metadata use the model supplied to `prepare_validation_report()`.
+Saved results without lookup metadata use the model supplied to `prepare_validation_report_data()`.
 Reference evidence also requires the snapshot provenance retained in the validation result.
-For saved results without it, pass `reference_provenance` to `prepare_validation_report()`.
+For saved results without it, pass `reference_provenance` to `prepare_validation_report_data()`.
 
 The report writes prepared evidence to `evidence.json` alongside its CSV files.
 Keep this file locally for aggregation: aggregates reuse it without extracting evidence again from findings.

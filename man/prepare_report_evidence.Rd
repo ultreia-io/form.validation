@@ -13,7 +13,7 @@ prepare_report_evidence(
 )
 }
 \arguments{
-\item{tables}{Formatted summary and details from \code{validation_result_tables()}.}
+\item{tables}{Formatted summary and details from \code{build_validation_result_tables()}.}
 
 \item{provenance}{Reference snapshot records keyed by identifier, or \code{NULL} to
 omit reference evidence. Available records include status and hash.}

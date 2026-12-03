@@ -20,18 +20,20 @@ Store the survey files and callback in these locations:
 ```text
 inst/forms/
   survey-form.yaml
-  references.yaml
+  catalogues-configuration.yaml
   survey-validation.yaml
   survey-structure-validation.yaml
   survey-generated-validation.yaml
   survey-business-validation.yaml
 R/
   checks.R
+
+catalogues-sources.yaml
 ```
 
 ## 2. Load the form model and references
 
-Replace `your.package` with your package name and configure catalogue sources and lookups together in `references.yaml`.
+Replace `your.package` with your package name. Ship the lookup settings in `catalogues-configuration.yaml` and supply the catalogue locations in `catalogues-sources.yaml` in your working directory.
 
 ```r
 # Locate the installed form definitions and validation files.
@@ -39,11 +41,12 @@ validation_directory <- system.file("forms", package = "your.package")
 # Load the survey form model.
 form_model_definition <- form.model::load_form_model("survey", validation_directory)
 # Read the lookup settings shipped with the consumer package.
-reference_configuration <- form.model::read_reference_configuration(
-  file.path(validation_directory, "references.yaml"))
+catalogue_configuration <- form.model::read_catalogues_configuration(
+  file.path(validation_directory, "catalogues-configuration.yaml"),
+  sources_path = "catalogues-sources.yaml")
 # Retrieve the tables required by the form model using the deployment source configuration.
-reference_preparation <- form.model::prepare_model_references(
-  form_model_definition, reference_configuration)
+reference_preparation <- form.model::prepare_form_catalogue_lookups(
+  form_model_definition, catalogue_configuration)
 ```
 
 Preparation retains catalogue file paths and checksums for evidence reports.
@@ -54,7 +57,7 @@ Register the callback defined in `R/checks.R`:
 
 ```r
 # Prepare validation from the resolved form model, leaving the original definition unchanged.
-validation_plan <- form.validation::read_validation_plan(
+validation_plan <- form.validation::read_validation_plan_from_process(
   file.path(validation_directory, "survey-validation.yaml"), reference_preparation$model,
   checks = list(total_count = total_count))
 ```
@@ -65,7 +68,7 @@ You can reuse this plan for submissions using the same form and rules.
 
 ```r
 # Read the submitted form while preserving Excel cell positions.
-submission_data <- form.validation::read_workbook_data("submission.xlsx")
+submission_data <- form.validation::read_workbook_cells("submission.xlsx")
 # Execute validation using the prepared rules and reference values.
 validation_result <- form.validation::validate_data(
   validation_plan, submission_data, reference_preparation$references, source = "submission.xlsx"
@@ -92,7 +95,7 @@ If your application accepts values such as numeric text or textual booleans, use
 validation_result <- form.validation::validate_data(
   validation_plan, data, reference_values, source = "submission.xlsx",
   prepare_data = function(data) {
-    form.validation::prepare_validation_data(data, validation_plan$model)
+    form.validation::convert_form_field_values(data, validation_plan$model)
   }
 )
 ```
@@ -105,9 +108,9 @@ Supported values are converted; invalid values remain available for validation t
 # Use relative website links and installed resources in the package guide.
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   # Render links relative to the website article.
-  cat("See [value preparation](../reference/prepare_validation_data.html) for accepted formats and missing-value options.\n")
+  cat("See [value preparation](../reference/convert_form_field_values.html) for accepted formats and missing-value options.\n")
 } else {
   # Point readers to the installed package resources.
-  cat("See `?prepare_validation_data` for accepted formats and missing-value options.\n")
+  cat("See `?convert_form_field_values` for accepted formats and missing-value options.\n")
 }
 ```

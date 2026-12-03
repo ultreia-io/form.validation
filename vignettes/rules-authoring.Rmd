@@ -20,14 +20,15 @@ validation_directory <- tempfile("survey-rules-")
 # Create the example output directory.
 dir.create(validation_directory)
 # Locate the installed example resources.
-file.copy(form.model::form_resource("examples/survey/form.yaml", "form.model"), validation_directory)
+file.copy(form.model::resolve_package_resource_path("examples/survey/form.yaml", "form.model"), validation_directory)
 # Load the requested form model.
 form_model_definition <- form.model::read_form_model(file.path(validation_directory, "form.yaml"))
 # Read the named reference lookup settings.
-reference_configuration <- form.model::read_reference_configuration(
-  system.file("examples", "survey", "references.yaml", package = "form.model"))
+catalogue_configuration <- form.model::read_catalogues_configuration(
+    system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+    sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 # Resolve reference lookups without changing the original form model.
-reference_resolved_form_model <- form.model::resolve_reference_lookups(form_model_definition, reference_configuration)
+reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(form_model_definition, catalogue_configuration)
 # Write the prepared results to the output directory.
 write_validation_rules(reference_resolved_form_model,
   file.path(validation_directory, "structure-validation.yaml"),

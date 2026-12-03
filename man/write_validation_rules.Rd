@@ -35,5 +35,5 @@ edit the form and regenerate when its definition changes.
 Explicit enum and reference \code{ignore_case} options are preserved when regenerating field rules.
 }
 \seealso{
-\code{\link[=write_named_validation_rules]{write_named_validation_rules()}}, \code{\link[=read_validation_plan_from_rules]{read_validation_plan_from_rules()}}
+\code{\link[=write_named_validation_rules]{write_named_validation_rules()}}, \code{\link[=read_validation_plan_from_rulesets]{read_validation_plan_from_rulesets()}}
 }

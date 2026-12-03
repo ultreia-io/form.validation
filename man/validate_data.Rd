@@ -14,7 +14,7 @@ validate_data(
 )
 }
 \arguments{
-\item{plan}{A plan from \code{\link[=create_validation_plan]{create_validation_plan()}} or \code{\link[=read_validation_plan_from_rules]{read_validation_plan_from_rules()}}.
+\item{plan}{A plan from \code{\link[=create_validation_plan]{create_validation_plan()}} or \code{\link[=read_validation_plan_from_rulesets]{read_validation_plan_from_rulesets()}}.
 Optional caller-owned \code{plan$metadata} is retained in the result unchanged.}
 
 \item{data}{Named list of data frames or two-dimensional matrices, keyed by
@@ -23,11 +23,11 @@ Column names and row names have no validation meaning. Use list columns or
 list matrices when a column contains mixed types; no implicit coercion is performed.}
 
 \item{references}{Named list of prepared indexes from
-\code{form.model::prepare_model_references()}, or lists containing \code{values}
+\code{form.model::prepare_form_catalogue_lookups()}, or lists containing \code{values}
 (string codes) and an optional \code{version} label. Catalogue-owned aliases
 are applied automatically by prepared indexes; submitted values are not rewritten.
 Missing snapshots make affected rules incomplete; malformed snapshot values
-make them fail execution. Use \code{\link[=prepare_validation_reference_indexes]{prepare_validation_reference_indexes()}} to reuse
+make them fail execution. Use \code{\link[=prepare_validation_lookups]{prepare_validation_lookups()}} to reuse
 checked reference keys across submissions.}
 
 \item{source}{One diagnostic label identifying the input file or submission.}
@@ -103,11 +103,12 @@ records rather than being confused with submitted-data validation failures.
 # Load the requested form model.
 form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 # Read the named reference lookup settings.
-reference_configuration <- form.model::read_reference_configuration(
-  system.file("examples", "survey", "references.yaml", package = "form.model"))
+catalogue_configuration <- form.model::read_catalogues_configuration(
+  system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+  sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 # Resolve reference lookups without changing the original form model.
-reference_resolved_form_model <- form.model::resolve_reference_lookups(
-  form_model_definition, reference_configuration)
+reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+  form_model_definition, catalogue_configuration)
 # Prepare the validation rules and their execution order.
 validation_plan <- create_validation_plan(reference_resolved_form_model)
 # Prepare submission data.

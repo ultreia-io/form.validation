@@ -4,17 +4,17 @@ template:
   light-switch: true
 reference:
   - title: Generate and execute
-    contents: [create_validation_plan, validate_data, prepare_validation_data, print.validation_result]
+    contents: [create_validation_plan, validate_data, convert_form_field_values, print.validation_result]
   - title: Excel input
-    contents: [read_workbook_data]
+    contents: [read_workbook_cells]
   - title: YAML rules and CSV results
-    contents: [write_named_validation_rules, load_validation_plan, validation_schema, write_validation_rules, read_validation_plan_from_rules, read_validation_plan, write_validation_results_csv]
+    contents: [write_named_validation_rules, load_named_validation_plan, read_validation_schema, write_validation_rules, read_validation_plan_from_rulesets, read_validation_plan_from_process, write_validation_results_csv]
   - title: Reports
-    contents: [prepare_validation_report, write_validation_report, preview_validation_report]
+    contents: [prepare_validation_report_data, write_validation_report, preview_validation_report]
   - title: Batch workflow
-    contents: [write_validation_batch_plan, read_validation_batch_plan, validate_workbook, validate_batch, write_validation_batch_reports, write_validation_batch_publication, write_validation_report_summary]
+    contents: [write_validation_batch_plan, read_validation_batch_plan, validate_workbook, validate_batch, write_validation_batch_reports, prepare_validation_batch_publication, write_aggregate_validation_reports]
   - title: Reference matching
-    contents: [prepare_validation_reference_indexes]
+    contents: [prepare_validation_lookups]
   - title: Custom rules
     contents: [create_validation_rule, create_validation_finding, create_validation_findings, signal_validation_incomplete]
 articles:

@@ -189,9 +189,9 @@ Enable name matching when accents or word order may differ:
 
 ```r
 # Prepare reference index.
-reference_index <- form.model::reference_index(c("MARTIN Emile", "Jane Smith"), matching = "name")
+build_lookup_index <- form.model::build_lookup_index(c("MARTIN Emile", "Jane Smith"), matching = "name")
 # Display the number of matching rows for each submitted value.
-lengths(form.model::reference_match_rows(reference_index, c("Emile Martin", "J. Smith", "Unknown")))
+lengths(form.model::find_matching_row_indices(build_lookup_index, c("Emile Martin", "J. Smith", "Unknown")))
 # 1 1 0
 ```
 

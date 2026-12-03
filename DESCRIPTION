@@ -17,10 +17,11 @@ URL: https://ultreia-io.github.io/form.validation/,
 BugReports: https://github.com/ultreia-io/form.validation/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: cellranger, digest, jsonlite, form.model (>= 0.7.0), parallel, readxl,
+Imports: cellranger, digest, jsonlite, form.model (>= 0.8.0), parallel, readxl,
     tools, yaml (>= 2.3.10)
 Suggests: knitr, openxlsx,
     rmarkdown, servr, testthat (>= 3.2.0), withr
+Remotes: ultreia-io/form.model@0.8.0
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3

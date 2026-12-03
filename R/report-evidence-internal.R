@@ -6,7 +6,7 @@
 #'
 #' Collect recorded reference, conversion and primary-key findings into
 #' compact tables, retaining their values, occurrence counts and source locations.
-#' @param tables Formatted summary and details from `validation_result_tables()`.
+#' @param tables Formatted summary and details from `build_validation_result_tables()`.
 #' @param provenance Reference snapshot records keyed by identifier, or `NULL` to
 #'   omit reference evidence. Available records include status and hash.
 #' @param context Named list of scalar public text values carried into evidence.
@@ -57,7 +57,7 @@ read_report_evidence <- function(path) {
 }
 
 #' Write individual evidence reports and their reusable data
-#' @param report Prepared report from [prepare_validation_report()].
+#' @param report Prepared report from [prepare_validation_report_data()].
 #' @param directory Destination directory of the individual form report.
 #' @param report_filename Filename of that form's HTML report, used for back links.
 #' @param title Parent report title, extended by each evidence report's label.
@@ -73,7 +73,7 @@ read_report_evidence <- function(path) {
 write_individual_evidence <- function(report, directory, report_filename, title,
                                       stylesheet, logo, assets_directory, overwrite) {
   evidence <- report$evidence
-  if (is.null(evidence)) stop("Report has no prepared evidence; call prepare_validation_report() again")
+  if (is.null(evidence)) stop("Report has no prepared evidence; call prepare_validation_report_data() again")
   kinds <- c(conversion = "conversion", primary_key = "primary-key")
   reference_reports <- list()
   old_path <- file.path(directory, "evidence.json")
@@ -102,7 +102,7 @@ write_individual_evidence <- function(report, directory, report_filename, title,
     paths[[kind]] <- if (kind == "primary_key") do.call(write_primary_key_evidence, arguments) else if (kind == "conversion") do.call(write_conversion_evidence, arguments) else stop("Unknown evidence kind")
   }
   for (id in names(evidence$catalogues)) {
-    selected <- catalogue_evidence_parts(parts$reference, id)
+    selected <- filter_evidence_by_catalogue(parts$reference, id)
     if (!sum(vapply(selected, function(x) sum(as.numeric(x$occurrences)), numeric(1)))) next
     folder <- file.path(directory, evidence$catalogues[[id]]$folder)
     if (dir.exists(folder) && !overwrite) stop("Evidence report already exists: ", folder)
@@ -190,7 +190,7 @@ collect_reference_evidence <- function(detail, findings, provenance, lookups, re
 #' @param id Catalogue identifier.
 #' @return Per-form tables for that catalogue, retaining NULL entries.
 #' @keywords internal
-catalogue_evidence_parts <- function(parts, id) lapply(parts, function(rows) {
+filter_evidence_by_catalogue <- function(parts, id) lapply(parts, function(rows) {
   if (is.null(rows)) return(NULL)
   rows <- rows[rows$catalogue == id, , drop = FALSE]
   if (nrow(rows)) rows else NULL
@@ -394,7 +394,7 @@ collect_primary_key_evidence <- function(detail, findings, report, context_colum
   # Keep components in declared order; distinguish text from numbers and missing values.
   rows$value <- vapply(raw$value, function(key) paste(vapply(key, function(value) {
     if (is.null(value) || (length(value) == 1L && is.na(value))) return("(missing)")
-    if (is.character(value)) encodeString(value, quote = '\"') else csv_value(value)
+    if (is.character(value)) encodeString(value, quote = '\"') else format_csv_value(value)
   }, character(1)), collapse = " | "), character(1))
   rows$problem <- ifelse(endsWith(rows$rule_id, "/primary_key_present"), "Missing components",
     ifelse(endsWith(rows$rule_id, "/parent_key"), "Missing parent keys", "Duplicate keys"))
@@ -569,7 +569,7 @@ evidence_card_values <- function(parts, reference_reports, conversion_report, pr
       count = format(count, big.mark = ",", scientific = FALSE, trim = TRUE))
   }
   for (id in names(catalogues)) append_card(paste(catalogues[[id]]$label, "evidence"),
-    catalogue_evidence_parts(parts$reference, id), reference_reports[[id]], "Reference values to review in this context")
+    filter_evidence_by_catalogue(parts$reference, id), reference_reports[[id]], "Reference values to review in this context")
   append_card("Conversion errors", parts$conversion, conversion_report, "Rejected values by expected type in this context")
   append_card("Primary-key evidence", parts$primary_key, primary_key_report, "Missing components, duplicate keys and missing parent keys")
   cards

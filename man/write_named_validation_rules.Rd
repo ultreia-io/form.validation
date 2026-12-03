@@ -30,5 +30,5 @@ Structure and generated field-rule paths, invisibly. Business files are untouche
 Write validation rules for a named form model
 }
 \seealso{
-\code{\link[=write_validation_rules]{write_validation_rules()}}, \code{\link[=load_validation_plan]{load_validation_plan()}}
+\code{\link[=write_validation_rules]{write_validation_rules()}}, \code{\link[=load_named_validation_plan]{load_named_validation_plan()}}
 }

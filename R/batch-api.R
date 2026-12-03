@@ -31,8 +31,8 @@
 write_validation_batch_plan <- function(inputs, jobs, resources, directory,
                                   group_columns = character(), identity_columns = group_columns,
                                   model_versions = character(), metadata = list(), packages = character(),
-                                  config = list(), reader = read_workbook_data,
-                                  prepare_data = prepare_validation_data) {
+                                  config = list(), reader = read_workbook_cells,
+                                  prepare_data = convert_form_field_values) {
   required <- unique(c("path", "relative", "job", group_columns, identity_columns))
   if (!is.data.frame(inputs) || !all(required %in% names(inputs)))
     stop("Missing batch input columns", call. = FALSE)
@@ -60,7 +60,7 @@ write_validation_batch_plan <- function(inputs, jobs, resources, directory,
         grepl("^reference-[0-9a-f]+-evidence$", parts[1L]))
       stop("Input path uses a reserved publication directory", call. = FALSE)
   }
-  named_list(resources, "resources")
+  form.model::require_unique_named_list(resources, "resources")
   if (!all(jobs$resource %in% names(resources))) stop("Missing resource bundle", call. = FALSE)
   for (i in seq_len(nrow(jobs))) {
     bundle <- resources[[jobs$resource[i]]]
@@ -69,14 +69,14 @@ write_validation_batch_plan <- function(inputs, jobs, resources, directory,
   }
   jobs$model_version <- vapply(seq_len(nrow(jobs)), function(i) {
     rules <- resources[[jobs$resource[i]]]$plans[[jobs$plan[i]]]
-    form.model::form_metadata(rules$model)$form$version
+    form.model::get_form_metadata(rules$model)$form$version
   }, character(1))
   inputs$model_version <- jobs$model_version[match(inputs$job, jobs$id)]
   model_versions <- unique(c(model_versions, jobs$model_version))
   if (!is.function(reader) || (!is.null(prepare_data) && !is.function(prepare_data)))
     stop("Supply a reader and an optional preparation function", call. = FALSE)
-  config <- execution_config(config)
-  text_value(directory, "directory")
+  config <- normalize_validation_options(config)
+  form.model::require_nonempty_string(directory, "directory")
   if (file.exists(directory)) stop("Batch directory already exists: ", directory, call. = FALSE)
   inputs$path <- vapply(inputs$path, normalizePath, character(1), mustWork = TRUE)
   if (any(dir.exists(inputs$path))) stop("Batch inputs must be files", call. = FALSE)
@@ -88,14 +88,14 @@ write_validation_batch_plan <- function(inputs, jobs, resources, directory,
   stage <- tempfile(".plan-", tmpdir = dirname(directory))
   dir.create(file.path(stage, "resources"), recursive = TRUE)
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
-  inputs$sha256 <- vapply(inputs$path, batch_file_hash, character(1))
+  inputs$sha256 <- vapply(inputs$path, form.model::compute_file_sha256, character(1))
   inputs$result <- file.path("validation", "results", inputs$relative, "result.rds")
   records <- list()
   for (i in seq_along(resources)) {
     key <- names(resources)[i]
     relative <- file.path("resources", paste0(i, ".rds"))
     saveRDS(resources[[i]], file.path(stage, relative))
-    records[[key]] <- list(file = relative, sha256 = batch_file_hash(file.path(stage, relative)),
+    records[[key]] <- list(file = relative, sha256 = form.model::compute_file_sha256(file.path(stage, relative)),
       references = attr(resources[[i]]$references, "provenance"))
   }
   jobs$forms <- vapply(jobs$id, function(id) sum(inputs$job == id), integer(1))
@@ -107,7 +107,7 @@ write_validation_batch_plan <- function(inputs, jobs, resources, directory,
     identity_columns = identity_columns, model_versions = model_versions, metadata = metadata,
     packages = versions, config = config, reader = reader, prepare_data = prepare_data),
     class = "validation_batch_plan")
-  plan$id <- batch_plan_id(plan)
+  plan$id <- compute_batch_plan_id(plan)
   saveRDS(plan, file.path(stage, "plan.rds"))
   write_batch_plan_json(plan, file.path(stage, "plan.json"))
   if (!file.rename(stage, directory)) stop("Cannot finalize batch plan: ", directory, call. = FALSE)
@@ -128,7 +128,7 @@ read_validation_batch_plan <- function(plan) {
     plan$directory <- dirname(path)
   }
   if (!inherits(plan, "validation_batch_plan") || !identical(plan$schema_version, 1L) ||
-      !identical(plan$id, batch_plan_id(plan)))
+      !identical(plan$id, compute_batch_plan_id(plan)))
     stop("Invalid or modified batch plan", call. = FALSE)
   if (!dir.exists(plan$directory)) stop("Batch directory is missing", call. = FALSE)
   plan
@@ -168,7 +168,7 @@ validate_batch <- function(plan, resume = TRUE, workers = 1L) {
     outcome <- state$outcomes[[input]]
     if (is.null(outcome$result_sha256)) return(FALSE)
     path <- file.path(plan$directory, outcome$result)
-    if (!file.exists(path) || !identical(batch_file_hash(path), outcome$result_sha256))
+    if (!file.exists(path) || !identical(form.model::compute_file_sha256(path), outcome$result_sha256))
       stop("Saved validation result is missing or changed: ", input, call. = FALSE)
     TRUE
   }, logical(1))
@@ -176,10 +176,10 @@ validate_batch <- function(plan, resume = TRUE, workers = 1L) {
   pending <- plan$files[!done, , drop = FALSE]
   for (i in seq_len(nrow(pending))) {
     file <- pending[i, ]
-    if (!file.exists(file$path) || !identical(batch_file_hash(file$path), file$sha256))
+    if (!file.exists(file$path) || !identical(form.model::compute_file_sha256(file$path), file$sha256))
       stop("Planned input is missing or changed; create a new plan: ", file$relative, call. = FALSE)
   }
-  log <- batch_log(plan$directory, "validation.log")
+  log <- create_batch_logger(plan$directory, "validation.log")
   started <- proc.time()[["elapsed"]]
   state$complete <- FALSE
   write_batch_state(state, state_path)
@@ -252,7 +252,7 @@ write_validation_batch_reports <- function(plan, report_filename = "index.html",
   stage <- tempfile(".reports-", tmpdir = plan$directory)
   dir.create(stage)
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
-  log <- batch_log(plan$directory, "report.log")
+  log <- create_batch_logger(plan$directory, "report.log")
   started <- proc.time()[["elapsed"]]
   outcomes <- list()
   files <- lapply(seq_len(nrow(plan$files)), function(i) plan$files[i, ])
@@ -277,9 +277,9 @@ write_validation_batch_reports <- function(plan, report_filename = "index.html",
     log(sprintf("REPORTED %s elapsed=%.3fs", file$relative, result$elapsed))
   }
   paths <- sort(list.files(stage, recursive = TRUE, all.files = TRUE, no.. = TRUE))
-  artifacts <- stats::setNames(vapply(file.path(stage, paths), batch_file_hash, character(1)), paths)
+  artifacts <- stats::setNames(vapply(file.path(stage, paths), form.model::compute_file_sha256, character(1)), paths)
   state <- list(schema_version = 1L, plan_id = plan$id, complete = TRUE,
-    validation_sha256 = batch_file_hash(file.path(plan$directory, "validation.rds")),
+    validation_sha256 = form.model::compute_file_sha256(file.path(plan$directory, "validation.rds")),
     report_filename = report_filename, finished_at = batch_time(),
     elapsed = proc.time()[["elapsed"]] - started, outcomes = outcomes, artifacts = artifacts)
   backup <- tempfile(".reports-previous-", tmpdir = plan$directory)
@@ -299,7 +299,7 @@ write_validation_batch_reports <- function(plan, report_filename = "index.html",
 #' Write a publication directory from a completed validation batch
 #' @inheritParams read_validation_batch_plan
 #' @param output New directory, defaulting to `publication` inside the batch.
-#' @inheritParams write_validation_report_summary
+#' @inheritParams write_aggregate_validation_reports
 #' @param comment Optional plain-text publication note for the batch catalog.
 #' @param workers Number of top-level aggregate directories to build concurrently.
 #' @return The prepared directory, invisibly. No upload is performed.
@@ -309,7 +309,7 @@ write_validation_batch_reports <- function(plan, report_filename = "index.html",
 #'   Private results, resources and prepared evidence JSON are excluded. Local links and artifact counts
 #'   are checked before the staged directory is finalized.
 #' @export
-write_validation_batch_publication <- function(plan, output = NULL, report_filename = "index.html",
+prepare_validation_batch_publication <- function(plan, output = NULL, report_filename = "index.html",
                                          title = "Validation reports", author = NULL,
                                          stylesheet = NULL, logo = NULL,
                                          reference_context_columns = character(), report_notes = character(),
@@ -326,7 +326,7 @@ write_validation_batch_publication <- function(plan, output = NULL, report_filen
   on.exit(unlink(lock, recursive = TRUE), add = TRUE)
   read_batch_state(plan, "validation")
   reports <- read_batch_state(plan, "reports")
-  if (!identical(reports$validation_sha256, batch_file_hash(file.path(plan$directory, "validation.rds"))))
+  if (!identical(reports$validation_sha256, form.model::compute_file_sha256(file.path(plan$directory, "validation.rds"))))
     stop("Validation results changed; generate reports again", call. = FALSE)
   if (is.null(output)) output <- file.path(plan$directory, "publication")
   if (file.exists(output)) stop("Publication output already exists: ", output, call. = FALSE)
@@ -348,7 +348,7 @@ write_validation_batch_publication <- function(plan, output = NULL, report_filen
   phase_started <- proc.time()[["elapsed"]]
   for (relative in report_files) {
     source <- file.path(plan$directory, "reports", relative)
-    if (!file.exists(source) || !identical(batch_file_hash(source), reports$artifacts[[relative]]))
+    if (!file.exists(source) || !identical(form.model::compute_file_sha256(source), reports$artifacts[[relative]]))
       stop("Report artifact is missing or changed: ", relative, call. = FALSE)
     copy(source, relative)
   }
@@ -374,7 +374,7 @@ write_validation_batch_publication <- function(plan, output = NULL, report_filen
   for (name in c("validation.log", "report.log")) copy(file.path(plan$directory, name), file.path("logs", name))
   message(sprintf("Publication copy and navigation: %.1fs", proc.time()[["elapsed"]] - phase_started))
   phase_started <- proc.time()[["elapsed"]]
-  pages <- write_validation_report_summary(descriptors, stage,
+  pages <- write_aggregate_validation_reports(descriptors, stage,
     group_columns = plan$group_columns, identity_columns = plan$identity_columns,
     report_filename = report_filename, title = title, author = author, stylesheet = stylesheet, logo = logo,
     model_versions = plan$model_versions,
@@ -421,7 +421,9 @@ write_validation_batch_publication <- function(plan, output = NULL, report_filen
   manifest <- list(batch = basename(plan$directory), report_filename = report_filename,
     individual_reports = nrow(descriptors), aggregate_reports = length(pages), aggregate_pages = as.list(pages),
     reference_reports = reference_reports, catalogue_reports = catalogue_reports, conversion_reports = conversion_reports, primary_key_reports = primary_key_reports, no_inputs = as.list(setdiff(plan$model_versions, plan$files$model_version)),
-    files = lapply(files, function(path) list(path = path, sha256 = digest::digest(file = file.path(stage, path), algo = "sha256"))))
+    files = lapply(files, function(path) {
+      list(path = path, sha256 = form.model::compute_file_sha256(file.path(stage, path)))
+    }))
   if (!is.null(comment) && nzchar(comment)) manifest$comment <- comment
   message(sprintf("Publication checks and inventory: %.1fs", proc.time()[["elapsed"]] - phase_started))
   if (!file.rename(stage, output)) stop("Cannot finalize publication directory: ", output)

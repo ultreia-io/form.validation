@@ -6,7 +6,7 @@
 #' @param result A validation result.
 #' @return Summary and detail data frames, with values formatted as text.
 #' @keywords internal
-validation_result_tables <- function(result) {
+build_validation_result_tables <- function(result) {
   findings <- result$findings
   execution <- result$execution
   summary <- data.frame(input = result$source, model_version = result$model$form$version,
@@ -18,8 +18,8 @@ validation_result_tables <- function(result) {
   details <- data.frame(rule_id = findings$rule_id, kind = rep("validation", nrow(findings)),
     severity = findings$severity, sheet = findings$sheet, field = findings$field,
     row = findings$row, column = findings$column,
-    value = vapply(findings$value, csv_value, character(1)),
-    expected = vapply(findings$expected, csv_value, character(1)),
+    value = vapply(findings$value, format_csv_value, character(1)),
+    expected = vapply(findings$expected, format_csv_value, character(1)),
     message = findings$message, stringsAsFactors = FALSE)
   problems <- execution[execution$status %in% c("incomplete", "failed"), , drop = FALSE]
   if (nrow(problems)) {
@@ -39,7 +39,7 @@ validation_result_tables <- function(result) {
 #' @param value Original finding value or expectation.
 #' @return One string. Scalar strings are unchanged; compound values use YAML.
 #' @keywords internal
-csv_value <- function(value) {
+format_csv_value <- function(value) {
   if (is.null(value)) return("null")
   if (inherits(value, "Date")) value <- format(value, "%Y-%m-%d")
   if (inherits(value, "POSIXct")) value <- format(value, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")

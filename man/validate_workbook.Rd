@@ -10,15 +10,15 @@ validate_workbook(
   references = list(),
   source = path,
   config = list(),
-  reader = read_workbook_data,
-  prepare_data = prepare_validation_data,
+  reader = read_workbook_cells,
+  prepare_data = convert_form_field_values,
   log = message
 )
 }
 \arguments{
 \item{path}{Input workbook path, left unchanged.}
 
-\item{plan}{A rule plan from \code{\link[=create_validation_plan]{create_validation_plan()}} or \code{\link[=read_validation_plan_from_rules]{read_validation_plan_from_rules()}}.}
+\item{plan}{A rule plan from \code{\link[=create_validation_plan]{create_validation_plan()}} or \code{\link[=read_validation_plan_from_rulesets]{read_validation_plan_from_rulesets()}}.}
 
 \item{references}{Explicit reference snapshots, reusable across inputs.}
 
@@ -32,7 +32,7 @@ validate_workbook(
 \item{reader}{Function accepting \code{path} and \code{timed}, returning worksheet grids.}
 
 \item{prepare_data}{Function accepting \code{data} and \code{model}, called after structure
-passes. Defaults to \code{\link[=prepare_validation_data]{prepare_validation_data()}}; NULL leaves grids unchanged.}
+passes. Defaults to \code{\link[=convert_form_field_values]{convert_form_field_values()}}; NULL leaves grids unchanged.}
 
 \item{log}{Function receiving timing lines; defaults to \code{\link[=message]{message()}}.}
 }

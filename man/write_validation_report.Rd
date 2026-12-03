@@ -17,7 +17,7 @@ write_validation_report(
 )
 }
 \arguments{
-\item{report}{Prepared data from \code{\link[=prepare_validation_report]{prepare_validation_report()}}.}
+\item{report}{Prepared data from \code{\link[=prepare_validation_report_data]{prepare_validation_report_data()}}.}
 
 \item{path}{Destination HTML filename.}
 

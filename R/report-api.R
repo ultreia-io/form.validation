@@ -28,30 +28,31 @@
 #' # Load the requested form model.
 #' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 #' # Read the named reference lookup settings.
-#' reference_configuration <- form.model::read_reference_configuration(
-#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' catalogue_configuration <- form.model::read_catalogues_configuration(
+#'   system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+#'   sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 #' # Resolve reference lookups without changing the original form model.
-#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
-#'   form_model_definition, reference_configuration)
+#' reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+#'   form_model_definition, catalogue_configuration)
 #' # Prepare the validation rules and their execution order.
 #' validation_result <- validate_data(
 #'   create_validation_plan(reference_resolved_form_model), list(), source = "submission.xlsx")
 #' # Prepare report.
-#' validation_report <- prepare_validation_report(validation_result, reference_resolved_form_model)
+#' validation_report <- prepare_validation_report_data(validation_result, reference_resolved_form_model)
 #' # Display the returned values.
 #' validation_report$summary
 #' @export
-prepare_validation_report <- function(result, model, reference_provenance = result$reference_provenance,
+prepare_validation_report_data <- function(result, model, reference_provenance = result$reference_provenance,
                                    context = list()) {
   if (!inherits(result, "validation_result")) stop("result must come from validate_data()", call. = FALSE)
-  if (!identical(result$model, form.model::form_metadata(model))) {
+  if (!identical(result$model, form.model::get_form_metadata(model))) {
     stop("Report form differs from validation result", call. = FALSE)
   }
-  tables <- validation_result_tables(result)
-  sheets <- form.model::form_sheets(model)
+  tables <- build_validation_result_tables(result)
+  sheets <- form.model::get_form_sheets(model)
   # Resolve static sheet and field metadata once, then match all finding rows.
   field_labels <- stats::setNames(lapply(names(sheets), function(name) {
-    vapply(form.model::form_fields(model, name), `[[`, character(1), "name")
+    vapply(form.model::get_form_fields(model, name), `[[`, character(1), "name")
   }), names(sheets))
   tables$details$sheet_order <- match(tables$details$sheet, names(sheets))
   layouts <- vapply(sheets, function(sheet) sheet$layout$kind, character(1))
@@ -116,7 +117,7 @@ prepare_validation_report <- function(result, model, reference_provenance = resu
 #' Create `summary.csv` with one row and `findings.csv` with one row per finding
 #' or incomplete/failed check. Successful checks produce no detail rows.
 #' @param result A result from [`validate_data()`][form.validation::validate_data] or a prepared
-#'   [`prepare_validation_report()`][form.validation::prepare_validation_report] report. A report reuses its formatted tables.
+#'   [`prepare_validation_report_data()`][form.validation::prepare_validation_report_data] report. A report reuses its formatted tables.
 #' @param directory Output folder for this one input. Created if necessary.
 #' @param overwrite Whether to replace existing CSV outputs. Defaults to `FALSE`.
 #' @return A named character vector with `summary` and `findings` paths, invisibly.
@@ -148,11 +149,12 @@ prepare_validation_report <- function(result, model, reference_provenance = resu
 #' # Load the requested form model.
 #' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 #' # Read the named reference lookup settings.
-#' reference_configuration <- form.model::read_reference_configuration(
-#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' catalogue_configuration <- form.model::read_catalogues_configuration(
+#'   system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+#'   sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 #' # Resolve reference lookups without changing the original form model.
-#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
-#'   form_model_definition, reference_configuration)
+#' reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+#'   form_model_definition, catalogue_configuration)
 #' # Prepare the validation rules and their execution order.
 #' validation_result <- validate_data(
 #'   create_validation_plan(reference_resolved_form_model), list(), source = "submission.xlsx")
@@ -167,16 +169,16 @@ prepare_validation_report <- function(result, model, reference_provenance = resu
 #' @export
 write_validation_results_csv <- function(result, directory, overwrite = FALSE) {
   if (!inherits(result, "validation_result") && !inherits(result, "validation_report")) {
-    stop("result must come from validate_data() or prepare_validation_report()", call. = FALSE)
+    stop("result must come from validate_data() or prepare_validation_report_data()", call. = FALSE)
   }
-  text_value(directory, "directory")
+  form.model::require_nonempty_string(directory, "directory")
   if (!is.logical(overwrite) || length(overwrite) != 1L || is.na(overwrite)) {
     stop("overwrite must be TRUE or FALSE", call. = FALSE)
   }
   paths <- c(summary = file.path(directory, "summary.csv"), findings = file.path(directory, "findings.csv"))
   if (any(dir.exists(paths))) stop("A CSV output path is a directory", call. = FALSE)
   if (!overwrite && any(file.exists(paths))) stop("CSV output already exists; use another directory or overwrite = TRUE", call. = FALSE)
-  tables <- if (inherits(result, "validation_report")) result$tables else validation_result_tables(result)
+  tables <- if (inherits(result, "validation_report")) result$tables else build_validation_result_tables(result)
   if (!dir.exists(directory) && !dir.create(directory, recursive = TRUE)) {
     stop("Cannot create output directory: ", directory, call. = FALSE)
   }
@@ -198,7 +200,7 @@ write_validation_results_csv <- function(result, directory, overwrite = FALSE) {
 #'   `127.0.0.1` and serves the report's directory and its subdirectories so
 #'   the browser can load CSV data and shared assets. Keep R running while
 #'   viewing the report.
-#' @seealso [write_validation_report()], [write_validation_batch_publication()]
+#' @seealso [write_validation_report()], [prepare_validation_batch_publication()]
 #' @examples
 #' \dontrun{
 #' # Open a report that was already generated.
@@ -208,7 +210,7 @@ write_validation_results_csv <- function(result, directory, overwrite = FALSE) {
 #' }
 #' @export
 preview_validation_report <- function(path, browser = interactive()) {
-  text_value(path, "path")
+  form.model::require_nonempty_string(path, "path")
   if (!is.logical(browser) || length(browser) != 1L || is.na(browser))
     stop("browser must be TRUE or FALSE", call. = FALSE)
   path <- path.expand(path)
@@ -229,7 +231,7 @@ preview_validation_report <- function(path, browser = interactive()) {
 #'
 #' Write an HTML overview with counts and load adjacent findings.csv for tables.
 #' Use [preview_validation_report()] to open the output locally.
-#' @param report Prepared data from [`prepare_validation_report()`][form.validation::prepare_validation_report].
+#' @param report Prepared data from [`prepare_validation_report_data()`][form.validation::prepare_validation_report_data].
 #' @param path Destination HTML filename.
 #' @param title Report title.
 #' @param author Optional author text, or `NULL`.
@@ -251,16 +253,16 @@ preview_validation_report <- function(path, browser = interactive()) {
 write_validation_report <- function(report, path, title = "Validation report", author = NULL,
                                     overwrite = FALSE, assets_directory = "report-assets",
                                     stylesheet = NULL, logo = NULL, parent_report = NULL) {
-  if (!inherits(report, "validation_report")) stop("report must come from prepare_validation_report()", call. = FALSE)
+  if (!inherits(report, "validation_report")) stop("report must come from prepare_validation_report_data()", call. = FALSE)
   notes <- report$metadata$report_notes
   if (!is.null(notes) && (!is.character(notes) || anyNA(notes)))
     stop("metadata$report_notes must be character text without missing values", call. = FALSE)
   notes <- if (length(notes)) paste(notes, collapse = "\n") else NULL
-  text_value(path, "path")
-  text_value(title, "title")
-  text_value(assets_directory, "assets_directory")
-  if (!is.null(author)) text_value(author, "author")
-  if (!is.null(parent_report)) text_value(parent_report, "parent_report")
+  form.model::require_nonempty_string(path, "path")
+  form.model::require_nonempty_string(title, "title")
+  form.model::require_nonempty_string(assets_directory, "assets_directory")
+  if (!is.null(author)) form.model::require_nonempty_string(author, "author")
+  if (!is.null(parent_report)) form.model::require_nonempty_string(parent_report, "parent_report")
   if (grepl("^[/~]|^[A-Za-z]+:", assets_directory)) stop("assets_directory must be relative", call. = FALSE)
   if (!is.logical(overwrite) || length(overwrite) != 1L || is.na(overwrite)) {
     stop("overwrite must be TRUE or FALSE", call. = FALSE)
@@ -356,7 +358,7 @@ write_validation_report <- function(report, path, title = "Validation report", a
 #'   directory, at descriptor paths. Evidence is reused, never extracted from CSV.
 #'   No input workbook is read, copied or revalidated. Existing outputs are refused.
 #' @export
-write_validation_report_summary <- function(descriptors, directory, group_columns,
+write_aggregate_validation_reports <- function(descriptors, directory, group_columns,
                                        identity_columns = group_columns,
                                        report_filename = "index.html", title = "Validation reports", notes = character(),
                                        author = NULL, stylesheet = NULL, logo = NULL, model_versions = NULL,
@@ -510,7 +512,7 @@ write_validation_report_summary <- function(descriptors, directory, group_column
     scoped_catalogues <- catalogues[unique(unlist(form_catalogues[which(selected)], use.names = FALSE))]
     reference_reports <- list()
     for (id in names(scoped_catalogues)) {
-      selected_parts <- catalogue_evidence_parts(reference_parts, id)
+      selected_parts <- filter_evidence_by_catalogue(reference_parts, id)
       if (evidence_count(selected_parts) == "0") next
       reference_reports[[id]] <- write_reference_evidence(selected_parts, folder, report_filename,
         reference_context_columns, page_title, stylesheet, logo, catalogue = catalogues[[id]],

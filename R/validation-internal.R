@@ -2,38 +2,12 @@
 
 # Arguments and execution configuration ---------------------------------------------------------
 
-# TODO: Replace this helper when form.model exports a nonempty string validator.
-#' Check one nonempty character argument
-#' @param x Value to check.
-#' @param name Argument name for the error message.
-#' @return Invisibly `NULL`, or an argument error.
-#' @keywords internal
-text_value <- function(x, name) {
-  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) {
-    stop(name, " must be one nonempty string", call. = FALSE)
-  }
-  invisible(NULL)
-}
-
-#' Check a uniquely named list argument
-#' @param x List to check; empty lists are allowed.
-#' @param name Argument name for errors.
-#' @return Invisibly `NULL`, or an argument error.
-#' @keywords internal
-named_list <- function(x, name) {
-  if (!is.list(x) || is.data.frame(x) || (length(x) &&
-      (is.null(names(x)) || anyNA(names(x)) || any(!nzchar(names(x))) || anyDuplicated(names(x))))) {
-    stop(name, " must be a list with unique nonempty names", call. = FALSE)
-  }
-  invisible(NULL)
-}
-
 #' Normalize explicit execution options
 #' @param config Named list of supported options.
 #' @return A list with both Boolean policies and a custom options list.
 #' @keywords internal
-execution_config <- function(config) {
-  named_list(config, "config")
+normalize_validation_options <- function(config) {
+  form.model::require_unique_named_list(config, "config")
   result <- list(blank_strings = FALSE, allow_extra_sheets = TRUE, custom = list())
   if (length(setdiff(names(config), names(result)))) stop("Unsupported configuration keys", call. = FALSE)
   for (key in names(config)) result[key] <- config[key]
@@ -42,7 +16,7 @@ execution_config <- function(config) {
       stop(key, " must be TRUE or FALSE", call. = FALSE)
     }
   }
-  named_list(result$custom, "config$custom")
+  form.model::require_unique_named_list(result$custom, "config$custom")
   result
 }
 
@@ -53,7 +27,7 @@ execution_config <- function(config) {
 #' @param context Validation inputs and cached field data.
 #' @return Finding rows or `NULL`. Operational errors are handled by the runner.
 #' @keywords internal
-run_builtin <- function(rule, context) {
+run_generated_structure_check <- function(rule, context) {
   data <- context$data
   config <- context$config
   sheets <- context$sheets
@@ -81,7 +55,7 @@ run_builtin <- function(rule, context) {
       sheet = rule$sheet, value = FALSE, expected = TRUE))
     return(NULL)
   }
-  if (!is.null(rule$field)) return(run_field(rule, context))
+  if (!is.null(rule$field)) return(run_generated_field_check(rule, context))
   if (rule$kind %in% c("primary_key_present", "primary_key_unique", "unique_key")) {
     return(run_primary_key(rule, context))
   }
@@ -96,7 +70,7 @@ run_builtin <- function(rule, context) {
   if (rule$kind == "empty_rows") {
     if (nrow(grid) < layout$start_row) return(NULL)
     rows <- seq.int(layout$start_row, nrow(grid))
-    columns <- unique(vapply(form.model::form_fields(context$model, rule$sheet),
+    columns <- unique(vapply(form.model::get_form_fields(context$model, rule$sheet),
       function(field) as.integer(field$column), integer(1)))
     occupied <- rep(FALSE, length(rows))
     for (column in columns[columns <= ncol(grid)]) {
@@ -140,7 +114,7 @@ run_builtin <- function(rule, context) {
 #' @return Highest declared row as an integer, or zero when no cells are declared.
 #' @keywords internal
 minimum_cell_rows <- function(model, sheet) {
-  fields <- form.model::form_fields(model, sheet)
+  fields <- form.model::get_form_fields(model, sheet)
   as.integer(max(c(0L, vapply(fields, `[[`, numeric(1), "row"))))
 }
 
@@ -153,10 +127,10 @@ minimum_cell_rows <- function(model, sheet) {
 #' @details Incorrectly typed cells are reported by their type check, without
 #'   cascading bound, pattern, reference, or uniqueness errors.
 #' @keywords internal
-run_field <- function(rule, context) {
+run_generated_field_check <- function(rule, context) {
   field <- context$fields[[rule$field]]
   if (rule$kind == "sequence") return(run_sequence(rule, field, context))
-  cells <- prepared_field(field, context)
+  cells <- get_prepared_field_cells(field, context)
   kind <- rule$kind
   value <- rule$value
   eligible <- cells$eligible
@@ -174,7 +148,7 @@ run_field <- function(rule, context) {
     expected <- value
   } else if (kind == "required_field") {
     dependency <- context$fields[[paste(field$sheet, value, sep = ".")]]
-    bad <- which(prepared_field(dependency, context)$filled & !cells$filled)
+    bad <- which(get_prepared_field_cells(dependency, context)$filled & !cells$filled)
     problem <- "Value is required by a filled companion field"; expected <- value
   } else if (kind == "enum") {
     allowed <- unlist(lapply(value, comparison_value, type = field$type), use.names = FALSE)
@@ -190,7 +164,7 @@ run_field <- function(rule, context) {
     problem <- "Value is above maximum"; expected <- value
   } else if (kind == "maximum_field") {
     companion <- context$fields[[paste(field$sheet, value, sep = ".")]]
-    upper <- prepared_field(companion, context)
+    upper <- get_prepared_field_cells(companion, context)
     rows <- intersect(eligible, upper$eligible)
     bad <- rows[values[match(rows, eligible)] > upper$values[match(rows, upper$eligible)]]
     problem <- paste("Value exceeds", value); expected <- value
@@ -207,16 +181,16 @@ run_field <- function(rule, context) {
         !(is.atomic(snapshot$values) || is.list(snapshot$values)))
       stop("Reference snapshot needs values: ", id, call. = FALSE)
     index <- if (identical(value$matching, "exact"))
-      reference_lookup(id, context, ignore_case) else NULL
+      get_validation_lookup_index(id, context, ignore_case) else NULL
     if (is.null(index)) {
       cache_key <- paste0("reference/", rule$id)
       if (exists(cache_key, context$cache, inherits = FALSE)) index <- context$cache[[cache_key]]
       else {
-        index <- snapshot_index(id, snapshot, ignore_case, value$matching)
+        index <- prepare_lookup_index_from_snapshot(id, snapshot, ignore_case, value$matching)
         context$cache[[cache_key]] <- index
       }
     }
-    counts <- lengths(form.model::reference_match_rows(index, cells$original[eligible]))
+    counts <- lengths(form.model::find_matching_row_indices(index, cells$original[eligible]))
     selected <- which(counts != 1L)
     bad <- eligible[selected]
     messages <- ifelse(counts[selected] == 0L,
@@ -238,10 +212,10 @@ run_field <- function(rule, context) {
 #' @param context Explicit execution inputs and a run-local cache.
 #' @return Original values, physical coordinates, and filled/type masks.
 #' @keywords internal
-prepared_field <- function(field, context) {
+get_prepared_field_cells <- function(field, context) {
   key <- paste0("field/", field$id)
   if (exists(key, context$cache, inherits = FALSE)) return(context$cache[[key]])
-  cells <- field_cells(field, context$sheets[[field$sheet]], context$data, context$config)
+  cells <- extract_field_cells(field, context$sheets[[field$sheet]], context$data, context$config)
   cells$null <- vapply(cells$original, null_value, logical(1))
   cells$filled <- cells$present & !cells$null
   cells$typed <- rep(FALSE, length(cells$rows))
@@ -307,7 +281,7 @@ equal_value <- function(x, y, type) {
 #' @param ignore_case Compare codes and aliases without case distinctions.
 #' @return A shared reference index, or an incomplete/failed execution condition.
 #' @keywords internal
-reference_lookup <- function(id, context, ignore_case = TRUE) {
+get_validation_lookup_index <- function(id, context, ignore_case = TRUE) {
   key <- paste0("reference/", id, if (ignore_case) "/ignore-case" else "/exact")
   if (exists(key, context$cache, inherits = FALSE)) return(context$cache[[key]])
   snapshot <- context$references[[id]]
@@ -315,7 +289,7 @@ reference_lookup <- function(id, context, ignore_case = TRUE) {
   if (!is.null(prepared) && identical(prepared$snapshot, snapshot)) {
     if (!is.null(prepared$error)) stop(prepared$error)
     index <- if (ignore_case) prepared$folded else prepared$exact
-  } else index <- snapshot_index(id, snapshot, ignore_case)
+  } else index <- prepare_lookup_index_from_snapshot(id, snapshot, ignore_case)
   context$cache[[key]] <- index
   index
 }
@@ -327,12 +301,12 @@ reference_lookup <- function(id, context, ignore_case = TRUE) {
 #' @param ignore_case Compare keys without case distinctions.
 #' @return A shared index; a missing snapshot signals incomplete validation.
 #' @keywords internal
-snapshot_index <- function(id, snapshot, ignore_case = TRUE, matching = "exact") {
+prepare_lookup_index_from_snapshot <- function(id, snapshot, ignore_case = TRUE, matching = "exact") {
   if (is.null(snapshot)) signal_validation_incomplete(paste("Missing reference snapshot:", id))
-  if (inherits(snapshot, "reference_index")) {
+  if (inherits(snapshot, c("lookup_index", "reference_index"))) {
     if (identical(snapshot$matching, matching) &&
         identical(snapshot$ignore_case, ignore_case)) return(snapshot)
-    return(form.model::reference_index(snapshot$data, snapshot$column,
+    return(form.model::build_lookup_index(snapshot$data, snapshot$column,
       matching = matching, ignore_case = ignore_case))
   }
   if (!is.list(snapshot) || is.null(names(snapshot)) || anyDuplicated(names(snapshot)) ||
@@ -347,7 +321,7 @@ snapshot_index <- function(id, snapshot, ignore_case = TRUE, matching = "exact")
   if (any(!vapply(keys, value_type, logical(1), type = "string"))) {
     stop("Reference keys must be strings: ", id, call. = FALSE)
   }
-  form.model::reference_index(values, matching = matching, ignore_case = ignore_case)
+  form.model::build_lookup_index(values, matching = matching, ignore_case = ignore_case)
 }
 
 # Keys, row constraints and sequences ---------------------------------------------------------
@@ -365,7 +339,7 @@ run_primary_key <- function(rule, context) {
   key_kind <- if (rule$kind == "unique_key") "unique_key" else "primary_key"
   cache_key <- paste0(key_kind, "/", rule$sheet)
   if (!exists(cache_key, context$cache, inherits = FALSE)) {
-    cells <- lapply(rule$key_fields, prepared_field, context = context)
+    cells <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
     names(cells) <- unlist(rule$value, use.names = FALSE)
     complete <- Reduce(`&`, lapply(cells, `[[`, "filled"))
     typed <- Reduce(`&`, lapply(cells, `[[`, "typed"))
@@ -402,7 +376,7 @@ run_parent_key <- function(rule, context) {
   if (!exists(cache_key, context$cache, inherits = FALSE))
     stop("Parent primary-key cache is unavailable: ", rule$value$sheet, call. = FALSE)
   parent <- context$cache[[cache_key]]
-  cells <- lapply(rule$key_fields, prepared_field, context = context)
+  cells <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
   names(cells) <- unlist(rule$value$fields, use.names = FALSE)
   eligible <- which(Reduce(`&`, lapply(cells, `[[`, "typed")))
   keys <- encode_key_rows(cells, eligible)
@@ -424,9 +398,9 @@ run_parent_key <- function(rule, context) {
 #'   as supplied values; type validity remains the responsibility of type checks.
 #' @keywords internal
 run_at_least_one <- function(rule, context) {
-  fields <- form.model::form_fields(context$model, rule$sheet)
-  all_cells <- lapply(fields, prepared_field, context = context)
-  selected <- lapply(rule$key_fields, prepared_field, context = context)
+  fields <- form.model::get_form_fields(context$model, rule$sheet)
+  all_cells <- lapply(fields, get_prepared_field_cells, context = context)
+  selected <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
   occupied <- Reduce(`|`, lapply(all_cells, `[[`, "filled"))
   supplied <- Reduce(`|`, lapply(selected, `[[`, "filled"))
   bad <- which(occupied & !supplied)
@@ -449,9 +423,9 @@ run_at_least_one <- function(rule, context) {
 #'   Grouping and position assignment are linear in the number of rows.
 #' @keywords internal
 run_sequence <- function(rule, field, context) {
-  cells <- prepared_field(field, context)
+  cells <- get_prepared_field_cells(field, context)
   group_ids <- paste(field$sheet, unlist(rule$value$group_by, use.names = FALSE), sep = ".")
-  groups <- lapply(context$fields[group_ids], prepared_field, context = context)
+  groups <- lapply(context$fields[group_ids], get_prepared_field_cells, context = context)
   rows <- which(Reduce(`&`, lapply(groups, `[[`, "typed")))
   if (!length(rows)) return(NULL)
   keys <- encode_key_rows(groups, rows)

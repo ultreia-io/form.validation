@@ -35,5 +35,5 @@ validation_preview$stop_server()
 }
 }
 \seealso{
-\code{\link[=write_validation_report]{write_validation_report()}}, \code{\link[=write_validation_batch_publication]{write_validation_batch_publication()}}
+\code{\link[=write_validation_report]{write_validation_report()}}, \code{\link[=prepare_validation_batch_publication]{prepare_validation_batch_publication()}}
 }

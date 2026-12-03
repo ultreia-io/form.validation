@@ -15,8 +15,8 @@ write_validation_batch_plan(
   metadata = list(),
   packages = character(),
   config = list(),
-  reader = read_workbook_data,
-  prepare_data = prepare_validation_data
+  reader = read_workbook_cells,
+  prepare_data = convert_form_field_values
 )
 }
 \arguments{
@@ -51,7 +51,7 @@ Each relative path must consist of these components followed by a filename.}
 \item{reader}{Function accepting \code{path} and \code{timed}, returning worksheet grids.}
 
 \item{prepare_data}{Function accepting \code{data} and \code{model}, called after structure
-passes. Defaults to \code{\link[=prepare_validation_data]{prepare_validation_data()}}; NULL leaves grids unchanged.}
+passes. Defaults to \code{\link[=convert_form_field_values]{convert_form_field_values()}}; NULL leaves grids unchanged.}
 }
 \value{
 A \code{validation_batch_plan}, also saved in \code{plan.rds}.

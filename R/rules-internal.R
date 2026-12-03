@@ -8,7 +8,7 @@
 #' @param stage Execution stage: `"structure"`, `"fields"`, or `"business"`.
 #' @return An ordinary rule descriptor consumed by the executor.
 #' @keywords internal
-rule_record <- function(id, kind, severity = "error", sheet = NULL, field = NULL,
+create_generated_rule_descriptor <- function(id, kind, severity = "error", sheet = NULL, field = NULL,
                         stage = "fields") {
   list(id = id, kind = kind, stage = stage, severity = severity, sheet = sheet, field = field)
 }
@@ -28,7 +28,7 @@ execution_rulesets <- function(rules) {
 #' @return Form ID and version.
 #' @keywords internal
 rules_model_identity <- function(model) {
-  meta <- form.model::form_metadata(model)
+  meta <- form.model::get_form_metadata(model)
   list(id = meta$form$id, version = meta$form$version)
 }
 
@@ -37,7 +37,7 @@ rules_model_identity <- function(model) {
 #' @return Named mappings in model sheet order.
 #' @keywords internal
 structure_sheets <- function(model) {
-  sheets <- form.model::form_sheets(model)
+  sheets <- form.model::get_form_sheets(model)
   stats::setNames(lapply(names(sheets), function(name) {
     sheet <- sheets[[name]]
     result <- list()
@@ -70,12 +70,12 @@ generated_rule_entries <- function(plan) {
 #' @param model Checked form model.
 #' @return The parsed document.
 #' @keywords internal
-read_validation_document <- function(path, model) {
+read_and_check_validation_ruleset <- function(path, model) {
   document <- read_rules_yaml(path)
   if (!is.list(document) || is.null(names(document))) stop(path, ": expected a mapping", call. = FALSE)
   required <- c("schema_version", "rules_version", "model", "stage")
   if (!all(required %in% names(document))) stop(path, ": missing required document keys", call. = FALSE)
-  text_value(document$stage, paste(path, "stage"))
+  form.model::require_nonempty_string(document$stage, paste(path, "stage"))
   if (!document$stage %in% c("structure", "fields", "business")) {
     stop(path, ": unsupported stage: ", document$stage, call. = FALSE)
   }
@@ -85,7 +85,7 @@ read_validation_document <- function(path, model) {
   check_rule_keys(document, keys, path)
   check_validation_header(document, model, path)
   if (document$stage != "structure" || "rules" %in% names(document)) {
-    named_list(document[["rules"]], paste(path, "rules"))
+    form.model::require_unique_named_list(document[["rules"]], paste(path, "rules"))
     document[["rules"]] <- lapply(document[["rules"]], function(rule) {
       if (is.null(names(rule))) list(value = rule) else rule
     })
@@ -158,11 +158,11 @@ bind_generated_rules <- function(plan, documents) {
 #' @keywords internal
 bind_custom_rules <- function(documents, model, checks) {
   rules <- list()
-  field_ids <- names(form.model::form_fields(model))
+  field_ids <- names(form.model::get_form_fields(model))
   documents <- Filter(function(document) document$stage != "fields", documents)
   for (document in documents) for (id in names(document[["rules"]])) {
     rule <- document[["rules"]][[id]]
-    target <- business_rule_target(id)
+    target <- parse_business_rule_id(id)
     check <- checks[[target$check]]
     if (is.null(check)) stop("Missing custom check: ", target$check, " (", id, ")", call. = FALSE)
     if (!is.null(target$field) && !target$field %in% field_ids) {
@@ -184,11 +184,11 @@ bind_custom_rules <- function(documents, model, checks) {
 #' @return Invisible `NULL`, or an error.
 #' @keywords internal
 check_structure_sheets <- function(sheets, path) {
-  named_list(sheets, paste(path, "sheets"))
+  form.model::require_unique_named_list(sheets, paste(path, "sheets"))
   if (!length(sheets)) stop(path, ": sheets must not be empty", call. = FALSE)
   for (name in names(sheets)) {
     sheet <- sheets[[name]]
-    named_list(sheet, paste(path, "sheet", name))
+    form.model::require_unique_named_list(sheet, paste(path, "sheet", name))
     if (!length(sheet) || length(setdiff(names(sheet), c("rows", "min_rows", "columns")))) {
       stop(path, ": sheet ", name, " must declare rows, min_rows and/or columns", call. = FALSE)
     }
@@ -207,7 +207,7 @@ check_structure_sheets <- function(sheets, path) {
 check_generated_rules <- function(rules, path) {
   for (id in names(rules)) {
     rule <- rules[[id]]
-    named_list(rule, paste(path, id))
+    form.model::require_unique_named_list(rule, paste(path, id))
     allowed <- c("value", "severity", if (grepl("/(enum|reference)$", id)) "ignore_case")
     if (!"value" %in% names(rule) || length(setdiff(names(rule), allowed))) {
       stop(path, ": generated rule requires value and optional severity: ", id, call. = FALSE)
@@ -233,10 +233,10 @@ check_generated_rules <- function(rules, path) {
 #' @keywords internal
 check_custom_rules <- function(rules, path) {
   for (id in names(rules)) {
-    text_value(id, paste(path, "rule ID"))
+    form.model::require_nonempty_string(id, paste(path, "rule ID"))
     rule <- rules[[id]]
-    named_list(rule, paste(path, "rule", id))
-    target <- business_rule_target(id)
+    form.model::require_unique_named_list(rule, paste(path, "rule", id))
+    target <- parse_business_rule_id(id)
     if ("check" %in% names(rule)) {
       stop(path, ": callback identifiers belong in the rule ID: ", id, call. = FALSE)
     }
@@ -244,16 +244,16 @@ check_custom_rules <- function(rules, path) {
       if (!is.null(target$field)) {
         stop(path, ": executable field targets belong in the rule ID; remove the duplicate field property: ", id, call. = FALSE)
       }
-      text_value(rule$sheet, paste(path, id, "sheet"))
-      text_value(rule$field, paste(path, id, "field"))
+      form.model::require_nonempty_string(rule$sheet, paste(path, id, "sheet"))
+      form.model::require_nonempty_string(rule$field, paste(path, id, "field"))
     }
     if (!is.null(rule$severity)) {
-      text_value(rule$severity, paste(path, id, "severity"))
+      form.model::require_nonempty_string(rule$severity, paste(path, id, "severity"))
       if (!rule$severity %in% c("error", "warning", "info")) {
         stop(path, ": unsupported severity for ", id, call. = FALSE)
       }
     }
-    if (!is.null(rule$description)) text_value(rule$description, paste(path, id, "description"))
+    if (!is.null(rule$description)) form.model::require_nonempty_string(rule$description, paste(path, id, "description"))
   }
   invisible(NULL)
 }
@@ -265,7 +265,7 @@ check_custom_rules <- function(rules, path) {
 #' @return Invisible `NULL`, or an error for unsupported or mismatched metadata.
 #' @keywords internal
 check_validation_header <- function(document, model, path) {
-  for (key in c("schema_version", "rules_version")) text_value(document[[key]], paste(path, key))
+  for (key in c("schema_version", "rules_version")) form.model::require_nonempty_string(document[[key]], paste(path, key))
   if (document$schema_version != "1.0.0") stop(path, ": unsupported schema_version", call. = FALSE)
   check_rule_keys(document$model, c("id", "version"), paste(path, "model"))
   if (!rules_equal(document$model, rules_model_identity(model))) {
@@ -279,7 +279,7 @@ check_validation_header <- function(document, model, path) {
 #' @return Parsed values, preserving sequences as lists and null values.
 #' @keywords internal
 read_rules_yaml <- function(path) {
-  text_value(path, "path")
+  form.model::require_nonempty_string(path, "path")
   if (!file.exists(path) || dir.exists(path)) stop("Missing YAML file: ", path, call. = FALSE)
   tryCatch({
     lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
@@ -314,7 +314,7 @@ read_rules_yaml <- function(path) {
 #' @return Invisibly `NULL`, or a load error.
 #' @keywords internal
 check_rule_keys <- function(x, keys, label) {
-  named_list(x, label)
+  form.model::require_unique_named_list(x, label)
   keys <- unlist(keys, use.names = FALSE)
   if (!setequal(names(x), keys)) {
     stop(label, ": expected keys: ", paste(keys, collapse = ", "), call. = FALSE)
@@ -343,7 +343,7 @@ rules_equal <- function(x, y) {
 #' @param id `<namespace>/<field>/<callback>` or `<namespace>/<callback>`.
 #' @return Callback name and optional field ID.
 #' @keywords internal
-business_rule_target <- function(id) {
+parse_business_rule_id <- function(id) {
   if (!grepl("^[A-Za-z][A-Za-z0-9_.-]*/([A-Za-z][A-Za-z0-9_.-]*/)?[A-Za-z][A-Za-z0-9_.-]*$", id)) {
     stop("Business rule ID must be namespace/[field/]callback: ", id, call. = FALSE)
   }
@@ -357,13 +357,13 @@ business_rule_target <- function(id) {
 #' @param value Scalar or sequence of scalars from the checked form.
 #' @return One flow-style YAML string, preserving scalar types and escaping text.
 #' @keywords internal
-flow_rule_value <- function(value) {
+format_rule_value_as_yaml <- function(value) {
   if (is.null(value)) return("null")
   if (is.list(value)) {
     if (!is.null(names(value))) return(paste0("{", paste(paste0(
-      vapply(names(value), flow_rule_value, character(1)), ": ",
-      vapply(value, flow_rule_value, character(1))), collapse = ", "), "}"))
-    return(paste0("[", paste(vapply(value, flow_rule_value, character(1)), collapse = ", "), "]"))
+      vapply(names(value), format_rule_value_as_yaml, character(1)), ": ",
+      vapply(value, format_rule_value_as_yaml, character(1))), collapse = ", "), "}"))
+    return(paste0("[", paste(vapply(value, format_rule_value_as_yaml, character(1)), collapse = ", "), "]"))
   }
   if (is.logical(value)) return(if (value) "true" else "false")
   if (is.character(value)) return(encodeString(value, quote = '"'))

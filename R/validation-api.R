@@ -17,13 +17,13 @@
 #'   by the engine; call this function again to share the updated preparation.
 #' @examples
 #' # Prepare refs.
-#' reference_values <- prepare_validation_reference_indexes(list(stations = list(
+#' reference_values <- prepare_validation_lookups(list(stations = list(
 #'   values = c("001", "002"))))
 #' # Display the returned values.
 #' reference_values$stations$values
 #' @export
-prepare_validation_reference_indexes <- function(references, ids = names(references)) {
-  named_list(references, "references")
+prepare_validation_lookups <- function(references, ids = names(references)) {
+  form.model::require_unique_named_list(references, "references")
   if (is.null(ids)) ids <- character()
   if (!is.character(ids) || anyNA(ids) || any(!nzchar(ids))) {
     stop("ids must contain nonempty reference names", call. = FALSE)
@@ -31,8 +31,8 @@ prepare_validation_reference_indexes <- function(references, ids = names(referen
   ids <- unique(ids)
   prepared <- lapply(ids, function(id) {
     snapshot <- references[[id]]
-    outcome <- tryCatch(list(exact = snapshot_index(id, snapshot, FALSE),
-                             folded = snapshot_index(id, snapshot, TRUE)),
+    outcome <- tryCatch(list(exact = prepare_lookup_index_from_snapshot(id, snapshot, FALSE),
+                             folded = prepare_lookup_index_from_snapshot(id, snapshot, TRUE)),
                         error = function(e) list(error = e))
     c(list(snapshot = snapshot), outcome)
   })
@@ -47,18 +47,18 @@ prepare_validation_reference_indexes <- function(references, ids = names(referen
 #' Run structural checks first. Field and business checks run only when the
 #' complete structure stage passes. No workbook readers, network lookups, or
 #' report rendering are invoked. Data, references, and configuration are caller-owned.
-#' @param plan A plan from [`create_validation_plan()`][form.validation::create_validation_plan] or [`read_validation_plan_from_rules()`][form.validation::read_validation_plan_from_rules].
+#' @param plan A plan from [`create_validation_plan()`][form.validation::create_validation_plan] or [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets].
 #'   Optional caller-owned `plan$metadata` is retained in the result unchanged.
 #' @param data Named list of data frames or two-dimensional matrices, keyed by
 #'   exact workbook sheet names. Retain all physical preamble rows.
 #'   Column names and row names have no validation meaning. Use list columns or
 #'   list matrices when a column contains mixed types; no implicit coercion is performed.
 #' @param references Named list of prepared indexes from
-#'   `form.model::prepare_model_references()`, or lists containing `values`
+#'   `form.model::prepare_form_catalogue_lookups()`, or lists containing `values`
 #'   (string codes) and an optional `version` label. Catalogue-owned aliases
 #'   are applied automatically by prepared indexes; submitted values are not rewritten.
 #'   Missing snapshots make affected rules incomplete; malformed snapshot values
-#'   make them fail execution. Use [`prepare_validation_reference_indexes()`][form.validation::prepare_validation_reference_indexes] to reuse
+#'   make them fail execution. Use [`prepare_validation_lookups()`][form.validation::prepare_validation_lookups] to reuse
 #'   checked reference keys across submissions.
 #' @param source One diagnostic label identifying the input file or submission.
 #' @param config Named list with optional `blank_strings` (default `FALSE`),
@@ -118,11 +118,12 @@ prepare_validation_reference_indexes <- function(references, ids = names(referen
 #' # Load the requested form model.
 #' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 #' # Read the named reference lookup settings.
-#' reference_configuration <- form.model::read_reference_configuration(
-#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' catalogue_configuration <- form.model::read_catalogues_configuration(
+#'   system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+#'   sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 #' # Resolve reference lookups without changing the original form model.
-#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
-#'   form_model_definition, reference_configuration)
+#' reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+#'   form_model_definition, catalogue_configuration)
 #' # Prepare the validation rules and their execution order.
 #' validation_plan <- create_validation_plan(reference_resolved_form_model)
 #' # Prepare submission data.
@@ -157,28 +158,28 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
     stop("plan must come from create_validation_plan()", call. = FALSE)
   }
   if (!is.null(prepare_data) && !is.function(prepare_data)) stop("prepare_data must be a function or NULL", call. = FALSE)
-  named_list(data, "data")
+  form.model::require_unique_named_list(data, "data")
   for (name in names(data)) {
     grid <- data[[name]]
     if (!(is.data.frame(grid) || is.matrix(grid))) {
       stop("Each supplied sheet must be a data frame or matrix: ", name, call. = FALSE)
     }
   }
-  named_list(references, "references")
-  text_value(source, "source")
-  config <- execution_config(config)
-  context <- list(model = plan$model, sheets = form.model::form_sheets(plan$model),
-                  fields = form.model::form_fields(plan$model), data = data,
+  form.model::require_unique_named_list(references, "references")
+  form.model::require_nonempty_string(source, "source")
+  config <- normalize_validation_options(config)
+  context <- list(model = plan$model, sheets = form.model::get_form_sheets(plan$model),
+                  fields = form.model::get_form_fields(plan$model), data = data,
                   references = references, config = config,
                   cache = new.env(parent = emptyenv()))
   # Expose cached field data to a callback
   # @param id Declared fully qualified field identifier.
   # @return Field metadata and prepared values from the current execution context.
   field_values <- function(id) {
-    text_value(id, "field ID")
+    form.model::require_nonempty_string(id, "field ID")
     field <- context$fields[[id]]
     if (is.null(field)) stop("Unknown field: ", id, call. = FALSE)
-    c(list(sheet = field$sheet, field = id, type = field$type), prepared_field(field, context))
+    c(list(sheet = field$sheet, field = id, type = field$type), get_prepared_field_cells(field, context))
   }
   rows <- list()
   records <- list()
@@ -207,7 +208,7 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
       tryCatch(withCallingHandlers({
         found <- if (identical(rule$kind, "prepare")) {
           prepared <- prepare_data(data)
-          named_list(prepared, "prepared data")
+          form.model::require_unique_named_list(prepared, "prepared data")
           if (!identical(names(prepared), names(data)) || any(vapply(names(data), function(name) {
             grid <- prepared[[name]]
             !(is.data.frame(grid) || is.matrix(grid)) || !identical(dim(grid), dim(data[[name]]))
@@ -221,7 +222,7 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
           rule_config$rule <- rule$parameters
           rule_config$field_values <- field_values
           rule$check(model = plan$model, data = data, references = references, config = rule_config)
-        } else run_builtin(rule, context)
+        } else run_generated_structure_check(rule, context)
         list(status = "completed", message = "", findings = check_findings(found))
       }, warning = function(w) stop(conditionMessage(w), call. = FALSE)),
       validation_incomplete = function(e) list(status = "incomplete", message = conditionMessage(e),
@@ -262,7 +263,7 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
   status <- if (any(execution$status == "failed")) "failed" else if (!complete) "incomplete" else if (has_errors) "invalid" else "valid"
   structure(list(status = status, valid = valid, complete = complete,
                  structure_passed = structure_passed, findings = findings,
-                 execution = execution, model = form.model::form_metadata(plan$model),
+                 execution = execution, model = form.model::get_form_metadata(plan$model),
                  source = source, rules_version = plan$rules_version,
                  metadata = plan$metadata, reference_lookups = reference_evidence_definitions(plan$model), reference_provenance = attr(references, "provenance")), class = "validation_result")
 }
@@ -291,7 +292,7 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
 create_validation_finding <- function(message, sheet = NA_character_, field = NA_character_,
                                row = NA_integer_, column = NA_integer_,
                                value = NULL, expected = NULL) {
-  text_value(message, "message")
+  form.model::require_nonempty_string(message, "message")
   for (name in c("sheet", "field")) {
     x <- get(name)
     if (!is.character(x) || length(x) != 1L || (!is.na(x) && !nzchar(x))) {
@@ -363,9 +364,9 @@ create_validation_findings <- function(message, row, sheet = NA_character_, fiel
 #'          validation_incomplete = function(e) conditionMessage(e))
 #' @export
 signal_validation_incomplete <- function(message, sheet = NULL, field = NULL) {
-  text_value(message, "message")
-  if (!is.null(sheet)) text_value(sheet, "sheet")
-  if (!is.null(field)) text_value(field, "field")
+  form.model::require_nonempty_string(message, "message")
+  if (!is.null(sheet)) form.model::require_nonempty_string(sheet, "sheet")
+  if (!is.null(field)) form.model::require_nonempty_string(field, "field")
   stop(structure(list(message = message, call = NULL, sheet = sheet, field = field),
                  class = c("validation_incomplete", "error", "condition")))
 }
@@ -380,11 +381,12 @@ signal_validation_incomplete <- function(message, sheet = NULL, field = NULL) {
 #' # Load the requested form model.
 #' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 #' # Read the named reference lookup settings.
-#' reference_configuration <- form.model::read_reference_configuration(
-#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' catalogue_configuration <- form.model::read_catalogues_configuration(
+#'   system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+#'   sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 #' # Resolve reference lookups without changing the original form model.
-#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
-#'   form_model_definition, reference_configuration)
+#' reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+#'   form_model_definition, catalogue_configuration)
 #' # Prepare the validation rules and their execution order.
 #' print(validate_data(create_validation_plan(reference_resolved_form_model), list()))
 #' @export

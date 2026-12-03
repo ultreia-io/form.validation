@@ -21,8 +21,8 @@
 #'   without cached values become missing values. Reader warnings are errors.
 #'   No form, reference source, or domain-specific configuration is required.
 #' @export
-read_workbook_data <- function(path, timed = function(stage, expression) force(expression), trim_ws = FALSE) {
-  text_value(path, "path")
+read_workbook_cells <- function(path, timed = function(stage, expression) force(expression), trim_ws = FALSE) {
+  form.model::require_nonempty_string(path, "path")
   if (!is.function(timed)) stop("timed must be a function", call. = FALSE)
   if (!is.logical(trim_ws) || length(trim_ws) != 1L || is.na(trim_ws))
     stop("trim_ws must be TRUE or FALSE", call. = FALSE)
@@ -68,14 +68,14 @@ read_workbook_data <- function(path, timed = function(stage, expression) force(e
 #'   Table preambles and undeclared cells are not converted.
 #'   This policy is never enabled implicitly. Use
 #'   `validate_data(plan, data, prepare_data = function(data)
-#'   prepare_validation_data(data, plan$model))` to run it after structure passes.
+#'   convert_form_field_values(data, plan$model))` to run it after structure passes.
 #' @export
-prepare_validation_data <- function(data, model, na_strings = character(), na_ignore_case = FALSE) {
+convert_form_field_values <- function(data, model, na_strings = character(), na_ignore_case = FALSE) {
   if (!is.logical(na_ignore_case) || length(na_ignore_case) != 1L || is.na(na_ignore_case))
     stop("na_ignore_case must be TRUE or FALSE", call. = FALSE)
   if (!is.function(na_strings) && (!is.character(na_strings) || anyNA(na_strings)))
     stop("na_strings must supply character tokens without missing values", call. = FALSE)
-  named_list(data, "data")
+  form.model::require_unique_named_list(data, "data")
   for (name in names(data)) {
     grid <- data[[name]]
     if (!(is.data.frame(grid) || is.matrix(grid))) {
@@ -83,8 +83,8 @@ prepare_validation_data <- function(data, model, na_strings = character(), na_ig
     }
     if (is.matrix(grid)) data[[name]] <- as.data.frame(grid)
   }
-  layouts <- form.model::form_sheets(model)
-  for (field in form.model::form_fields(model)) {
+  layouts <- form.model::get_form_sheets(model)
+  for (field in form.model::get_form_fields(model)) {
     if (!field$sheet %in% names(data)) next
     grid <- data[[field$sheet]]
     if (field$column > ncol(grid)) next
@@ -111,12 +111,12 @@ prepare_validation_data <- function(data, model, na_strings = character(), na_ig
 
 #' Read and validate a workbook without generating reports
 #' @param path Input workbook path, left unchanged.
-#' @param plan A rule plan from [`create_validation_plan()`][form.validation::create_validation_plan] or [`read_validation_plan_from_rules()`][form.validation::read_validation_plan_from_rules].
+#' @param plan A rule plan from [`create_validation_plan()`][form.validation::create_validation_plan] or [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets].
 #' @param references Explicit reference snapshots, reusable across inputs.
 #' @param source Diagnostic input label; defaults to `path`.
 #' @param reader Function accepting `path` and `timed`, returning worksheet grids.
 #' @param prepare_data Function accepting `data` and `model`, called after structure
-#'   passes. Defaults to [`prepare_validation_data()`][form.validation::prepare_validation_data]; NULL leaves grids unchanged.
+#'   passes. Defaults to [`convert_form_field_values()`][form.validation::convert_form_field_values]; NULL leaves grids unchanged.
 #' @param log Function receiving timing lines; defaults to [message()].
 #' @inheritParams validate_data
 #' @return A typed `validation_result`. Reader failures are saved as failed results.
@@ -124,8 +124,8 @@ prepare_validation_data <- function(data, model, na_strings = character(), na_ig
 #'   separate timings. Configuration is supplied explicitly by the caller.
 #' @export
 validate_workbook <- function(path, plan, references = list(), source = path, config = list(),
-                              reader = read_workbook_data,
-                              prepare_data = prepare_validation_data, log = message) {
+                              reader = read_workbook_cells,
+                              prepare_data = convert_form_field_values, log = message) {
   if (!inherits(plan, "validation_plan")) stop("Supply a validation_plan", call. = FALSE)
   if (!is.function(reader) || !is.function(log) ||
       (!is.null(prepare_data) && !is.function(prepare_data)))
@@ -150,7 +150,7 @@ validate_workbook <- function(path, plan, references = list(), source = path, co
                    error = function(e) list(error = conditionMessage(e)))
   if (!is.null(read$error)) {
     log(paste("TIMING", source, "validation=skipped (read failed)"))
-    result <- workbook_read_failure(plan, source, gsub(path, source, read$error, fixed = TRUE))
+    result <- create_workbook_read_failure_result(plan, source, gsub(path, source, read$error, fixed = TRUE))
   } else {
     result <- timed("validation", validate_data(plan, read$data, references,
       source = source, config = config,

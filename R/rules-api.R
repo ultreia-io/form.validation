@@ -38,9 +38,9 @@
 #' validation_custom_rule$id
 #' @export
 create_validation_rule <- function(id, check, severity = "error", description = id, parameters = list(), stage = "business") {
-  text_value(id, "id")
-  text_value(description, "description")
-  named_list(parameters, "parameters")
+  form.model::require_nonempty_string(id, "id")
+  form.model::require_nonempty_string(description, "description")
+  form.model::require_unique_named_list(parameters, "parameters")
   if (!is.function(check)) stop("check must be a function", call. = FALSE)
   if (!is.character(severity) || length(severity) != 1L || is.na(severity) ||
       !severity %in% c("error", "warning", "info")) {
@@ -63,7 +63,7 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #'   Each rule has a stable `id`, `kind`, and `severity`; generated field rules
 #'   also identify their model sheet and field. Treat plans as read-only and
 #'   regenerate after editing a model. Direct plans have no `rules_version`;
-#'   use [`write_validation_rules()`][form.validation::write_validation_rules] and [`read_validation_plan_from_rules()`][form.validation::read_validation_plan_from_rules] for versioned files.
+#'   use [`write_validation_rules()`][form.validation::write_validation_rules] and [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets] for versioned files.
 #' @details Supported declarations include declared sheets, sheet order,
 #'   row/column counts, table start rows, mandatory fields,
 #'   all nine field types, enums, bounds, patterns, uniqueness, reference matching,
@@ -84,11 +84,12 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #' # Load the requested form model.
 #' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 #' # Read the named reference lookup settings.
-#' reference_configuration <- form.model::read_reference_configuration(
-#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' catalogue_configuration <- form.model::read_catalogues_configuration(
+#'   system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+#'   sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 #' # Resolve reference lookups without changing the original form model.
-#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
-#'   form_model_definition, reference_configuration)
+#' reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+#'   form_model_definition, catalogue_configuration)
 #' # Prepare the validation rules and their execution order.
 #' validation_plan <- create_validation_plan(reference_resolved_form_model)
 #' # Display the returned values.
@@ -96,7 +97,7 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #' @export
 create_validation_plan <- function(model, rules = list()) {
   lookups <- attr(model, "reference_lookups", exact = TRUE)
-  meta <- form.model::form_metadata(model)
+  meta <- form.model::get_form_metadata(model)
   model <- form.model::as_form_model(form.model::form_definition(model))
   attr(model, "reference_lookups") <- lookups
   if (!identical(meta$schema_version, "1.0.0")) {
@@ -109,15 +110,15 @@ create_validation_plan <- function(model, rules = list()) {
     }
     create_validation_rule(rule$id, rule$check, rule$severity, rule$description, rule$parameters, rule$stage)
   }
-  generated <- list(rule_record("workbook/sheets", "sheets", stage = "structure"))
-  sheets <- form.model::form_sheets(model)
+  generated <- list(create_generated_rule_descriptor("workbook/sheets", "sheets", stage = "structure"))
+  sheets <- form.model::get_form_sheets(model)
   for (sheet_name in names(sheets)) {
     sheet <- sheets[[sheet_name]]
-    fields <- form.model::form_fields(model, sheet_name)
+    fields <- form.model::get_form_fields(model, sheet_name)
     layout <- sheet$layout
     if (!layout$kind %in% c("cells", "table")) stop("Unsupported layout: ", layout$kind, call. = FALSE)
     for (kind in c("presence", "layout")) {
-      generated[[length(generated) + 1L]] <- rule_record(paste("sheet", sheet_name, kind, sep = "/"),
+      generated[[length(generated) + 1L]] <- create_generated_rule_descriptor(paste("sheet", sheet_name, kind, sep = "/"),
                                                        kind, sheet = sheet_name, stage = "structure")
     }
     for (field in fields) {
@@ -139,7 +140,7 @@ create_validation_plan <- function(model, rules = list()) {
       for (kind in kinds) {
         if (kind == "unique" && !isTRUE(field$unique)) next
         severity <- if (kind %in% c("reference")) field[[kind]]$severity else "error"
-        rule <- rule_record(paste("field", field$id, kind, sep = "/"), kind,
+        rule <- create_generated_rule_descriptor(paste("field", field$id, kind, sep = "/"), kind,
                             severity, sheet_name, field$id, stage = "fields")
         if (kind == "reference") {
           binding <- field$reference
@@ -155,7 +156,7 @@ create_validation_plan <- function(model, rules = list()) {
     if (!is.null(sheet$primary_key)) {
       key_ids <- paste(sheet_name, unlist(sheet$primary_key, use.names = FALSE), sep = ".")
       for (kind in c("primary_key_present", "primary_key_unique")) {
-        rule <- rule_record(paste("sheet", sheet_name, kind, sep = "/"), kind,
+        rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, kind, sep = "/"), kind,
                             sheet = sheet_name, stage = "fields")
         rule$value <- sheet$primary_key
         rule$key_fields <- fields[key_ids]
@@ -167,14 +168,14 @@ create_validation_plan <- function(model, rules = list()) {
       if (is.null(declaration)) next
       selected <- if (kind == "at_least_one") declaration$fields else declaration
       severity <- if (kind == "at_least_one" && !is.null(declaration$severity)) declaration$severity else "error"
-      rule <- rule_record(paste("sheet", sheet_name, kind, sep = "/"), kind,
+      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, kind, sep = "/"), kind,
                           severity = severity, sheet = sheet_name, stage = "fields")
       rule$value <- selected
       rule$key_fields <- fields[paste(sheet_name, unlist(selected, use.names = FALSE), sep = ".")]
       generated[[length(generated) + 1L]] <- rule
     }
     if (!is.null(sheet$parent_key)) {
-      rule <- rule_record(paste("sheet", sheet_name, "parent_key", sep = "/"), "parent_key",
+      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, "parent_key", sep = "/"), "parent_key",
                           sheet = sheet_name, stage = "fields")
       rule$value <- sheet$parent_key
       key_ids <- paste(sheet_name, unlist(sheet$parent_key$fields, use.names = FALSE), sep = ".")
@@ -186,7 +187,7 @@ create_validation_plan <- function(model, rules = list()) {
   for (sheet_name in names(sheets)) {
     if (sheets[[sheet_name]]$layout$kind != "table") next
     for (kind in c("row_count", "empty_rows")) {
-      rule <- rule_record(paste("sheet", sheet_name, kind, sep = "/"), kind,
+      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, kind, sep = "/"), kind,
         severity = if (kind == "row_count") "info" else "warning",
         sheet = sheet_name, stage = "fields")
       rule$value <- TRUE
@@ -214,10 +215,10 @@ create_validation_plan <- function(model, rules = list()) {
 #' @return A nested list read from `schema/validation-1.0.0.yaml`.
 #' @examples
 #' # Display the returned values.
-#' validation_schema()$stages
+#' read_validation_schema()$stages
 #' @export
-validation_schema <- function(version = "1.0.0") {
-  text_value(version, "version")
+read_validation_schema <- function(version = "1.0.0") {
+  form.model::require_nonempty_string(version, "version")
   if (version != "1.0.0") stop("Unsupported validation schema version: ", version, call. = FALSE)
   read_rules_yaml(system.file("schema/validation-1.0.0.yaml", package = "form.validation", mustWork = TRUE))
 }
@@ -225,16 +226,16 @@ validation_schema <- function(version = "1.0.0") {
 #' Load a named model and validation process
 #' @param name Prefix of `<name>-form.yaml` and `<name>-validation.yaml`.
 #' @param directory Directory containing both files.
-#' @param checks Named callback functions; see [`read_validation_plan_from_rules()`][form.validation::read_validation_plan_from_rules].
+#' @param checks Named callback functions; see [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets].
 #' @param lookup_configuration Optional reference lookup definitions, resolved before rule loading.
 #' @return A `validation_plan` containing the model and its checks.
-#' @seealso [`read_validation_plan()`][form.validation::read_validation_plan] for a model and process stored separately.
+#' @seealso [`read_validation_plan_from_process()`][form.validation::read_validation_plan_from_process] for a model and process stored separately.
 #' @export
-load_validation_plan <- function(name, directory, checks = list(), lookup_configuration = NULL) {
+load_named_validation_plan <- function(name, directory, checks = list(), lookup_configuration = NULL) {
   model <- form.model::load_form_model(name, directory)
   if (!is.null(lookup_configuration))
-    model <- form.model::resolve_reference_lookups(model, lookup_configuration)
-  read_validation_plan(file.path(directory, paste0(name, "-validation.yaml")), model, checks)
+    model <- form.model::resolve_form_catalogue_lookups(model, lookup_configuration)
+  read_validation_plan_from_process(file.path(directory, paste0(name, "-validation.yaml")), model, checks)
 }
 
 #' Read a validation plan from a process file
@@ -253,36 +254,37 @@ load_validation_plan <- function(name, directory, checks = list(), lookup_config
 #' # Load the requested form model.
 #' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 #' # Read the named reference lookup settings.
-#' reference_configuration <- form.model::read_reference_configuration(
-#'   system.file("examples", "survey", "references.yaml", package = "form.model"))
+#' catalogue_configuration <- form.model::read_catalogues_configuration(
+#'   system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+#'   sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 #' # Resolve reference lookups without changing the original form model.
-#' reference_resolved_form_model <- form.model::resolve_reference_lookups(
-#'   form_model_definition, reference_configuration)
+#' reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+#'   form_model_definition, catalogue_configuration)
 #' # Prepare validation callbacks.
 #' validation_callbacks <- new.env(parent = baseenv())
 #' # Load the example business callbacks.
 #' sys.source(file.path(validation_directory, "business.R"), validation_callbacks)
 #' # Prepare the validation rules and their execution order.
-#' validation_plan <- read_validation_plan(
+#' validation_plan <- read_validation_plan_from_process(
 #'   file.path(validation_directory, "validation.yaml"), reference_resolved_form_model,
 #'   checks = list(total_count = validation_callbacks$total_count))
 #' # Display the returned values.
 #' validation_plan$rules_version
 #' @export
-read_validation_plan <- function(path, model, checks = list(), business = character()) {
+read_validation_plan_from_process <- function(path, model, checks = list(), business = character()) {
   process <- read_rules_yaml(path)
   check_rule_keys(process, c("schema_version", "rules_version", "model", "rulesets"), path)
   check_validation_header(process, model, path)
   if (!identical(names(process$rulesets), c("structure", "content"))) {
     stop(path, ": rulesets must be ordered: structure, content", call. = FALSE)
   }
-  text_value(process$rulesets$structure, paste(path, "structure ruleset"))
+  form.model::require_nonempty_string(process$rulesets$structure, paste(path, "structure ruleset"))
   content <- process$rulesets$content
   if (!is.list(content) || !is.null(names(content)) || !length(content)) {
     stop(path, ": content must be a nonempty sequence of filenames", call. = FALSE)
   }
   filenames <- vapply(c(list(process$rulesets$structure), content), function(filename) {
-    text_value(filename, paste(path, "ruleset"))
+    form.model::require_nonempty_string(filename, paste(path, "ruleset"))
     if (basename(filename) != filename || filename %in% c(".", "..")) {
       stop(path, ": rulesets must be filenames in the process directory", call. = FALSE)
     }
@@ -292,7 +294,7 @@ read_validation_plan <- function(path, model, checks = list(), business = charac
   if (!is.character(business) || anyNA(business) || any(!nzchar(business))) {
     stop("business must contain explicit YAML filenames", call. = FALSE)
   }
-  plan <- read_validation_plan_from_rules(c(file.path(dirname(path), filenames), business), model, checks)
+  plan <- read_validation_plan_from_rulesets(c(file.path(dirname(path), filenames), business), model, checks)
   if (!identical(plan$rules_version, process$rules_version)) {
     stop(path, ": rules_version differs from its rulesets", call. = FALSE)
   }
@@ -312,16 +314,16 @@ read_validation_plan <- function(path, model, checks = list(), business = charac
 #'   Parameters reach callbacks through `config$rule`, including the optional field ID.
 #'   Severity defaults to `error`, and description to the rule ID.
 #'   YAML is parsed as data; callbacks must be supplied explicitly.
-#' @seealso [`read_validation_plan()`][form.validation::read_validation_plan], [`validation_schema()`][form.validation::validation_schema]
+#' @seealso [`read_validation_plan_from_process()`][form.validation::read_validation_plan_from_process], [`read_validation_schema()`][form.validation::read_validation_schema]
 #' @export
-read_validation_plan_from_rules <- function(paths, model, checks = list()) {
+read_validation_plan_from_rulesets <- function(paths, model, checks = list()) {
   if (!is.character(paths) || !length(paths) || anyNA(paths) || any(!nzchar(paths))) {
     stop("paths must contain explicit YAML filenames", call. = FALSE)
   }
-  named_list(checks, "checks")
+  form.model::require_unique_named_list(checks, "checks")
   if (any(!vapply(checks, is.function, logical(1)))) stop("checks must contain functions", call. = FALSE)
   plan <- create_validation_plan(model)
-  documents <- lapply(paths, read_validation_document, model = plan$model)
+  documents <- lapply(paths, read_and_check_validation_ruleset, model = plan$model)
   version <- check_ruleset_sequence(documents)
   plan <- bind_generated_rules(plan, documents)
   business <- bind_custom_rules(documents, plan$model, checks)
@@ -344,13 +346,13 @@ read_validation_plan_from_rules <- function(paths, model, checks = list()) {
 #' @param version Version shared by all validation files.
 #' @param overwrite Replace existing generated files; defaults to `FALSE`.
 #' @return Structure and generated field-rule paths, invisibly. Business files are untouched.
-#' @seealso [`write_validation_rules()`][form.validation::write_validation_rules], [`load_validation_plan()`][form.validation::load_validation_plan]
+#' @seealso [`write_validation_rules()`][form.validation::write_validation_rules], [`load_named_validation_plan()`][form.validation::load_named_validation_plan]
 #' @param lookup_configuration Optional reference lookup definitions, resolved before generation.
 #' @export
 write_named_validation_rules <- function(name, directory, version = "1.0.0", overwrite = FALSE, lookup_configuration = NULL) {
   model <- form.model::load_form_model(name, directory)
   if (!is.null(lookup_configuration))
-    model <- form.model::resolve_reference_lookups(model, lookup_configuration)
+    model <- form.model::resolve_form_catalogue_lookups(model, lookup_configuration)
   paths <- file.path(directory, paste0(name, c("-structure-validation.yaml", "-generated-validation.yaml")))
   write_validation_rules(model, paths[[1L]], paths[[2L]], version, overwrite)
 }
@@ -365,13 +367,13 @@ write_named_validation_rules <- function(name, directory, version = "1.0.0", ove
 #' @details Preserves custom structural rules. Field rules use compact YAML;
 #'   edit the form and regenerate when its definition changes.
 #'   Explicit enum and reference `ignore_case` options are preserved when regenerating field rules.
-#' @seealso [`write_named_validation_rules()`][form.validation::write_named_validation_rules], [`read_validation_plan_from_rules()`][form.validation::read_validation_plan_from_rules]
+#' @seealso [`write_named_validation_rules()`][form.validation::write_named_validation_rules], [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets]
 #' @export
 write_validation_rules <- function(model, structure_path, generated_path,
                                    version = "1.0.0", overwrite = FALSE) {
-  text_value(structure_path, "structure_path")
-  text_value(generated_path, "generated_path")
-  text_value(version, "version")
+  form.model::require_nonempty_string(structure_path, "structure_path")
+  form.model::require_nonempty_string(generated_path, "generated_path")
+  form.model::require_nonempty_string(version, "version")
   if (identical(structure_path, generated_path)) stop("Validation paths must differ", call. = FALSE)
   if (!is.logical(overwrite) || length(overwrite) != 1L || is.na(overwrite)) {
     stop("overwrite must be TRUE or FALSE", call. = FALSE)
@@ -408,12 +410,12 @@ write_validation_rules <- function(model, structure_path, generated_path,
   header <- yaml::as.yaml(c(common, list(stage = "fields")))
   lines <- vapply(names(rules), function(id) {
     rule <- rules[[id]]
-    value <- flow_rule_value(rule$value)
+    value <- format_rule_value_as_yaml(rule$value)
     ignore_case <- if (grepl("/(enum|reference)$", id)) case_options[[id]] else NULL
     if (!is.null(rule$severity) || !is.null(names(rule$value)) || !is.null(ignore_case)) {
       value <- paste0("{value: ", value,
         if (!is.null(rule$severity)) paste0(", severity: ", rule$severity),
-        if (!is.null(ignore_case)) paste0(", ignore_case: ", flow_rule_value(ignore_case)), "}")
+        if (!is.null(ignore_case)) paste0(", ignore_case: ", format_rule_value_as_yaml(ignore_case)), "}")
     }
     paste0("  ", id, ": ", value)
   }, character(1))

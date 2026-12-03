@@ -2,18 +2,12 @@
 
 # Plan identity and path checks ---------------------------------------------------------
 
-#' Hash a batch artifact
-#' @param path Path to an existing file.
-#' @return A SHA-256 hexadecimal string computed from file bytes.
-#' @keywords internal
-batch_file_hash <- function(path) digest::digest(file = path, algo = "sha256")
-
 #' Compute the identity of a frozen batch plan
 #' @param plan Verified local `validation_batch_plan`.
 #' @return A SHA-256 string for the plan contents.
 #' @details Excludes the stored ID and local directory. Callback definitions, including argument defaults, are normalized without bytecode or source references so runtime compilation and source metadata do not change the identity.
 #' @keywords internal
-batch_plan_id <- function(plan) {
+compute_batch_plan_id <- function(plan) {
   # Strip bytecode and mutable source references from callback definitions.
   for (name in c("reader", "prepare_data")) {
     callback <- plan[[name]]
@@ -84,7 +78,7 @@ read_batch_state <- function(plan, name) {
 read_batch_resources <- function(plan, key) {
   resource <- plan$resources[[key]]
   path <- file.path(plan$directory, resource$file)
-  if (!file.exists(path) || !identical(batch_file_hash(path), resource$sha256))
+  if (!file.exists(path) || !identical(form.model::compute_file_sha256(path), resource$sha256))
     stop("Frozen validation resources changed: ", key, call. = FALSE)
   readRDS(path)
 }
@@ -119,7 +113,7 @@ batch_time <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 #' @param filename Log filename within that directory.
 #' @return A function accepting `text`, appending timestamped lines to the file and emitting them through `message()`.
 #' @keywords internal
-batch_log <- function(directory, filename) {
+create_batch_logger <- function(directory, filename) {
   function(text) {
     line <- paste(batch_time(), text)
     cat(line, "\n", file = file.path(directory, filename), append = TRUE)
@@ -208,17 +202,17 @@ validate_batch_inputs <- function(selected, bundle, plan, state, state_path, log
 validate_batch_input <- function(file, bundle, plan, log) {
   started <- proc.time()[["elapsed"]]
   outcome <- tryCatch({
-    if (!identical(batch_file_hash(file$path), file$sha256)) stop("Input changed after planning")
+    if (!identical(form.model::compute_file_sha256(file$path), file$sha256)) stop("Input changed after planning")
     job <- plan$jobs[match(file$job, plan$jobs$id), ]
     rules <- bundle$plans[[job$plan]]
     result <- validate_workbook(file$path, rules, bundle$references, file$relative,
       config = plan$config, reader = plan$reader, prepare_data = plan$prepare_data, log = log)
-    if (!identical(batch_file_hash(file$path), file$sha256)) stop("Input changed during validation")
+    if (!identical(form.model::compute_file_sha256(file$path), file$sha256)) stop("Input changed during validation")
     artifact <- list(plan_id = plan$id, input = file$relative, input_sha256 = file$sha256,
       validated_at = batch_time(), model = rules$model, result = result)
     path <- file.path(plan$directory, file$result)
     write_batch_state(artifact, path, compress = FALSE)
-    list(status = result$status, result = file$result, result_sha256 = batch_file_hash(path))
+    list(status = result$status, result = file$result, result_sha256 = form.model::compute_file_sha256(path))
   }, error = function(error) list(status = "execution-failed", message = conditionMessage(error)))
   outcome$elapsed <- proc.time()[["elapsed"]] - started
   outcome$completed_at <- batch_time()
@@ -254,7 +248,7 @@ render_batch_input_report <- function(file, plan, validation, stage, report_file
   tryCatch({
     outcome <- validation$outcomes[[file$relative]]
     path <- file.path(plan$directory, file$result)
-    if (is.null(outcome$result_sha256) || !identical(batch_file_hash(path), outcome$result_sha256))
+    if (is.null(outcome$result_sha256) || !identical(form.model::compute_file_sha256(path), outcome$result_sha256))
       stop("Saved validation result changed")
     saved <- readRDS(path)
     if (!identical(saved$plan_id, plan$id) || !identical(saved$input, file$relative) ||
@@ -262,7 +256,7 @@ render_batch_input_report <- function(file, plan, validation, stage, report_file
       stop("Saved result differs from the plan")
     job <- plan$jobs[match(file$job, plan$jobs$id), ]
     context <- as.list(file[reference_context_columns])
-    report <- prepare_validation_report(saved$result, saved$model,
+    report <- prepare_validation_report_data(saved$result, saved$model,
       reference_provenance = plan$resources[[job$resource]]$references, context = context)
     depth <- length(strsplit(file$relative, "/", fixed = TRUE)[[1L]])
     write_validation_report(report, file.path(stage, file$relative, report_filename),
@@ -288,7 +282,7 @@ write_batch_plan_json <- function(plan, path, reports = NULL) {
   names(files)[1L] <- "input"
   if (!is.null(reports)) {
     files$status <- vapply(files$input, function(input) reports$outcomes[[input]]$status, character(1))
-    files$report <- vapply(file.path(files$input, reports$report_filename), batch_url, character(1))
+    files$report <- vapply(file.path(files$input, reports$report_filename), encode_relative_report_url, character(1))
   }
   jsonlite::write_json(list(schema_version = 1L, plan_id = plan$id, batch = basename(plan$directory),
     created_at = plan$created_at, group_columns = as.list(plan$group_columns),
@@ -311,7 +305,7 @@ check_batch_report_filename <- function(filename) {
 #' @param path One slash-separated relative path.
 #' @return A URL-encoded string preserving directory separators.
 #' @keywords internal
-batch_url <- function(path) {
+encode_relative_report_url <- function(path) {
   paste(vapply(strsplit(path, "/", fixed = TRUE)[[1L]], utils::URLencode,
     character(1), reserved = TRUE), collapse = "/")
 }
@@ -330,7 +324,7 @@ add_batch_breadcrumbs <- function(path, relative, report_filename, current_label
   depth <- length(parts)
   labels <- c("All reports", utils::head(parts, -1L))
   links <- vapply(seq_along(labels), function(i) paste(render_report_template("breadcrumb-link.html", list(
-    href = batch_url(paste0(strrep("../", depth - i + 1L), if (i == length(labels)) parent_filename else report_filename)), label = labels[i])), collapse = "\n"), character(1))
+    href = encode_relative_report_url(paste0(strrep("../", depth - i + 1L), if (i == length(labels)) parent_filename else report_filename)), label = labels[i])), collapse = "\n"), character(1))
   navigation <- paste(render_report_template("breadcrumbs.html", list(filename = if (is.null(current_label)) parts[depth] else current_label)), collapse = "\n")
   navigation <- sub("<!-- breadcrumb-items -->", paste(links, collapse = "\n"), navigation, fixed = TRUE)
   html <- paste(readLines(path, warn = FALSE), collapse = "\n")

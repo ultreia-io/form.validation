@@ -17,7 +17,7 @@ A \code{validation_plan} with checked \code{model}, ordered \code{rules}, and
 Each rule has a stable \code{id}, \code{kind}, and \code{severity}; generated field rules
 also identify their model sheet and field. Treat plans as read-only and
 regenerate after editing a model. Direct plans have no \code{rules_version};
-use \code{\link[=write_validation_rules]{write_validation_rules()}} and \code{\link[=read_validation_plan_from_rules]{read_validation_plan_from_rules()}} for versioned files.
+use \code{\link[=write_validation_rules]{write_validation_rules()}} and \code{\link[=read_validation_plan_from_rulesets]{read_validation_plan_from_rulesets()}} for versioned files.
 }
 \description{
 Recheck the definition through form.model's public API, then generate ordered
@@ -48,11 +48,12 @@ duplicate rule IDs, and unsupported declarations raise generation errors.
 # Load the requested form model.
 form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 # Read the named reference lookup settings.
-reference_configuration <- form.model::read_reference_configuration(
-  system.file("examples", "survey", "references.yaml", package = "form.model"))
+catalogue_configuration <- form.model::read_catalogues_configuration(
+  system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
+  sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
 # Resolve reference lookups without changing the original form model.
-reference_resolved_form_model <- form.model::resolve_reference_lookups(
-  form_model_definition, reference_configuration)
+reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
+  form_model_definition, catalogue_configuration)
 # Prepare the validation rules and their execution order.
 validation_plan <- create_validation_plan(reference_resolved_form_model)
 # Display the returned values.

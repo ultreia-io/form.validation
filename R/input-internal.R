@@ -89,7 +89,7 @@ coerce_iso_datetime <- function(value) {
 #' @param config Normalized execution configuration.
 #' @return Physical coordinates, original values and a presence mask.
 #' @keywords internal
-field_cells <- function(field, sheet, data, config) {
+extract_field_cells <- function(field, sheet, data, config) {
   grid <- data[[field$sheet]]
   rows <- if (sheet$layout$kind == "cells") field$row else {
     if (nrow(grid) < sheet$layout$start_row) integer() else seq.int(sheet$layout$start_row, nrow(grid))
@@ -114,7 +114,7 @@ field_cells <- function(field, sheet, data, config) {
 #' @return A failed `validation_result` with an `input/read` execution record,
 #'   empty findings, and a closed structure gate.
 #' @keywords internal
-workbook_read_failure <- function(plan, path, message) {
+create_workbook_read_failure_result <- function(plan, path, message) {
   execution <- do.call(rbind, lapply(plan$rules, function(rule) data.frame(
     rule_id = rule$id, stage = rule$stage, severity = rule$severity,
     sheet = if (is.null(rule$sheet)) NA_character_ else rule$sheet,
@@ -125,7 +125,7 @@ workbook_read_failure <- function(plan, path, message) {
   findings <- cbind(data.frame(rule_id = character(), severity = character(), source = character()),
     create_validation_finding("unused")[FALSE, ])
   structure(list(status = "failed", valid = NA, complete = FALSE, structure_passed = FALSE,
-    findings = findings, execution = execution, model = form.model::form_metadata(plan$model),
+    findings = findings, execution = execution, model = form.model::get_form_metadata(plan$model),
     source = path, rules_version = plan$rules_version,
     metadata = plan$metadata), class = "validation_result")
 }

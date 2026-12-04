@@ -1,6 +1,6 @@
 Package: form.validation
 Title: Validate Submitted Data Against Neutral Form Models
-Version: 0.8.0
+Version: 0.9.0
 Authors@R:
     person("Tony", "Chemit", role = c("aut", "cre", "cph"),
            email = "dev@tchemit.fr",

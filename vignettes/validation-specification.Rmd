@@ -14,11 +14,13 @@ Use this page to understand validation files, execution order and reference matc
 | File                               | Purpose                        |
 | ---------------------------------- | ------------------------------ |
 | `validation.yaml`                  | Execution order                |
-| `structure-validation.yaml`        | Sheet order and dimensions     |
+| `structure-validation.yaml`        | Sheet order, table dimensions and the extent of fixed-cell addresses |
 | `generated-validation.yaml`        | Generated field checks         |
 | `business-validation.yaml`         | Custom business checks         |
 
-The process file lists the rules to run against the supplied form model:
+For a fixed-cell worksheet, `cell_rows` and `cell_columns` describe the extent of the declared addresses. Validation reads those addresses and treats cells outside the supplied grid as empty. Table dimensions are checked against the supplied grid.
+
+The process file lists the rules to run against the supplied form model.
 
 ```yaml
 rulesets:

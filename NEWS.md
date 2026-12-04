@@ -1,3 +1,9 @@
+# form.validation 0.9.0
+
+* [feature] Validate fixed-cell worksheets at their declared field addresses. Cells outside the supplied grid are treated as empty.
+* [feature] Record fixed-cell extents as `cell_rows` and `cell_columns` in structure rules. Regenerate rulesets that use `min_rows`.
+* [dependencies] Require form.model 0.9.0 from its GitHub tag.
+
 # form.validation 0.8.0
 
 * [feature] Clarify the public function names for reading workbooks, loading rules, preparing data and publishing reports. Recreate saved batch plans that call the former names.

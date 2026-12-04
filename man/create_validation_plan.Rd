@@ -25,7 +25,7 @@ sheet and field checks. Append explicit custom rules without modifying the model
 }
 \details{
 Supported declarations include declared sheets, sheet order,
-row/column counts, table start rows, mandatory fields,
+table row and column counts, table start rows, mandatory fields,
 all nine field types, enums, bounds, patterns, uniqueness, reference matching,
 and same-sheet conditional requiredness. Generated content rules also include
 table row counts (info) and internal empty-row checks (warning).

@@ -65,7 +65,7 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #'   regenerate after editing a model. Direct plans have no `rules_version`;
 #'   use [`write_validation_rules()`][form.validation::write_validation_rules] and [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets] for versioned files.
 #' @details Supported declarations include declared sheets, sheet order,
-#'   row/column counts, table start rows, mandatory fields,
+#'   table row and column counts, table start rows, mandatory fields,
 #'   all nine field types, enums, bounds, patterns, uniqueness, reference matching,
 #'   and same-sheet conditional requiredness. Generated content rules also include
 #'   table row counts (info) and internal empty-row checks (warning).
@@ -117,7 +117,8 @@ create_validation_plan <- function(model, rules = list()) {
     fields <- form.model::get_form_fields(model, sheet_name)
     layout <- sheet$layout
     if (!layout$kind %in% c("cells", "table")) stop("Unsupported layout: ", layout$kind, call. = FALSE)
-    for (kind in c("presence", "layout")) {
+    structure_checks <- if (layout$kind == "cells") "presence" else c("presence", "layout")
+    for (kind in structure_checks) {
       generated[[length(generated) + 1L]] <- create_generated_rule_descriptor(paste("sheet", sheet_name, kind, sep = "/"),
                                                        kind, sheet = sheet_name, stage = "structure")
     }

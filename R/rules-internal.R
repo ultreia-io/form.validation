@@ -39,13 +39,12 @@ rules_model_identity <- function(model) {
 structure_sheets <- function(model) {
   sheets <- form.model::get_form_sheets(model)
   stats::setNames(lapply(names(sheets), function(name) {
-    sheet <- sheets[[name]]
-    result <- list()
-    if (!is.null(sheet$layout$row_count)) result$rows <- sheet$layout$row_count
-    else if (sheet$layout$kind == "cells") result$min_rows <- minimum_cell_rows(model, name)
-    if (!is.null(sheet$layout$column_count)) result$columns <- sheet$layout$column_count
-    if (!length(result)) stop("Sheet layout has no dimensions", call. = FALSE)
-    result
+    layout <- sheets[[name]]$layout
+    if (layout$kind == "cells") {
+      return(list(cell_rows = layout$row_count, cell_columns = layout$column_count))
+    }
+    dimensions <- list(rows = layout$row_count, columns = layout$column_count)
+    Filter(Negate(is.null), dimensions)
   }), names(sheets))
 }
 
@@ -189,8 +188,8 @@ check_structure_sheets <- function(sheets, path) {
   for (name in names(sheets)) {
     sheet <- sheets[[name]]
     form.model::require_unique_named_list(sheet, paste(path, "sheet", name))
-    if (!length(sheet) || length(setdiff(names(sheet), c("rows", "min_rows", "columns")))) {
-      stop(path, ": sheet ", name, " must declare rows, min_rows and/or columns", call. = FALSE)
+    if (!length(sheet) || length(setdiff(names(sheet), c("rows", "columns", "cell_rows", "cell_columns")))) {
+      stop(path, ": sheet ", name, " must declare rows, columns, cell_rows or cell_columns", call. = FALSE)
     }
     for (value in sheet) if (!is.numeric(value) || length(value) != 1L || is.na(value) || value < 0) {
       stop(path, ": sheet dimensions must be non-negative numbers", call. = FALSE)

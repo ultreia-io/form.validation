@@ -92,8 +92,8 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 #' @details Every declared sheet is mandatory. Its absence is a validation error,
 #'   while extra sheets are ignored by default. Empty tables have no records to
 #'   check. No minimum record count or preamble extent is inferred from `start_row`.
-#'   Cell layouts without `row_count` require enough rows for their last declared cell;
-#'   extra rows are allowed. An explicit `row_count` still requires an exact extent.
+#'   Fixed-cell worksheets are checked at their declared field addresses. Cells
+#'   outside the supplied grid are treated as empty.
 #'
 #' Mandatory checks require a filled, non-null value. `NaN` is a type error.
 #' Empty strings are values unless configured otherwise.

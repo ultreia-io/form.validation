@@ -73,8 +73,8 @@ report rendering are invoked. Data, references, and configuration are caller-own
 Every declared sheet is mandatory. Its absence is a validation error,
 while extra sheets are ignored by default. Empty tables have no records to
 check. No minimum record count or preamble extent is inferred from \code{start_row}.
-Cell layouts without \code{row_count} require enough rows for their last declared cell;
-extra rows are allowed. An explicit \code{row_count} still requires an exact extent.
+Fixed-cell worksheets are checked at their declared field addresses. Cells
+outside the supplied grid are treated as empty.
 
 Mandatory checks require a filled, non-null value. \code{NaN} is a type error.
 Empty strings are values unless configured otherwise.

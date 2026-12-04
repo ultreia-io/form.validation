@@ -16,7 +16,7 @@ rule_shortcut:
 stages:
   structure:
     keys: [schema_version, rules_version, model, stage, sheets]
-    sheet_values: [rows, min_rows, columns]
+    sheet_values: [rows, columns, cell_rows, cell_columns]
     optional_keys: [rules]
     rule_id: <namespace>/[<field>/]<callback>
     forbidden_rule_values: [check]

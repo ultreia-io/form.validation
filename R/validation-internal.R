@@ -95,27 +95,9 @@ run_generated_structure_check <- function(rule, context) {
           sheet = rule$sheet, value = actual, expected = layout[[key]])
       }
     }
-    if (layout$kind == "cells" && is.null(layout$row_count)) {
-      minimum <- minimum_cell_rows(context$model, rule$sheet)
-      if (nrow(grid) < minimum) {
-        message <- sprintf("Expected at least %s rows for declared cells; found: %s", minimum, nrow(grid))
-        findings[[length(findings) + 1L]] <- create_validation_finding(message,
-          sheet = rule$sheet, value = nrow(grid), expected = minimum)
-      }
-    }
     return(bind_findings(findings))
   }
   stop("Unsupported generated rule kind: ", rule$kind, call. = FALSE)
-}
-
-#' Get the last declared cell row
-#' @param model Checked form model.
-#' @param sheet Name of a sheet with a cell layout.
-#' @return Highest declared row as an integer, or zero when no cells are declared.
-#' @keywords internal
-minimum_cell_rows <- function(model, sheet) {
-  fields <- form.model::get_form_fields(model, sheet)
-  as.integer(max(c(0L, vapply(fields, `[[`, numeric(1), "row"))))
 }
 
 # Field checks and prepared values ---------------------------------------------------------

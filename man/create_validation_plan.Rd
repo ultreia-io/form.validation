@@ -25,7 +25,7 @@ sheet and field checks. Append explicit custom rules without modifying the model
 }
 \details{
 Supported declarations include declared sheets, sheet order,
-row/column counts, table start rows, mandatory fields,
+table row and column counts, table start rows, mandatory fields,
 all nine field types, enums, bounds, patterns, uniqueness, reference matching,
 and same-sheet conditional requiredness. Generated content rules also include
 table row counts (info) and internal empty-row checks (warning).
@@ -48,9 +48,12 @@ duplicate rule IDs, and unsupported declarations raise generation errors.
 # Load the requested form model.
 form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
 # Read the named reference lookup settings.
+catalogue_path <- system.file("examples/survey/catalogues/target",
+  package = "form.model", mustWork = TRUE)
 catalogue_configuration <- form.model::read_catalogues_configuration(
-  system.file("examples", "survey", "catalogues", "target", "catalogues-configuration.yaml", package = "form.model"),
-  sources_path = system.file("examples", "survey", "catalogues", "target", "catalogues-sources.yaml", package = "form.model"))
+  file.path(catalogue_path, "catalogues-configuration.yaml"),
+  sources_path = file.path(catalogue_path, "catalogues-sources.yaml")
+)
 # Resolve reference lookups without changing the original form model.
 reference_resolved_form_model <- form.model::resolve_form_catalogue_lookups(
   form_model_definition, catalogue_configuration)

@@ -225,26 +225,25 @@ test_that("business shortcuts preserve values and parameterless mappings", {
   }
 })
 
-test_that("minimum cell extents round-trip and follow declared locations", {
+test_that("derived cell extents round-trip as model metadata", {
   d <- fixture_definition()
-  d$sheets$Cover$layout$row_count <- NULL
-  d$sheets$Cover$fields$title$location <- "A3"
+  d$sheets$Cover$fields$title$location <- "B3"
   model <- resolved_fixture_model(d)
   paths <- rule_paths()
   on.exit(unlink(dirname(paths[[1L]]), recursive = TRUE))
   write_validation_rules(model, paths[[1L]], paths[[2L]], overwrite = TRUE)
   document <- form.validation:::read_rules_yaml(paths[[1L]])
-  expect_identical(document$sheets$Cover, list(min_rows = 3L, columns = 1L))
+  expect_identical(document$sheets$Cover, list(cell_rows = 3L, cell_columns = 2L))
   plan <- read_validation_plan_from_rulesets(paths, model)
   for (rows in c(3L, 4L)) {
-    data <- fixture_data(); data$Cover <- matrix("Title", rows, 1)
+    data <- fixture_data(); data$Cover <- matrix("Title", rows, 2)
     expect_true(validate_data(plan, data, fixture_references())$valid)
   }
   data$Cover <- data$Cover[1:2, , drop = FALSE]
   result <- validate_data(plan, data, fixture_references())
-  expect_false(result$structure_passed)
-  expect_identical(result$findings$message, "Expected at least 3 rows for declared cells; found: 2")
-  change_rules(paths[[1L]], function(d) { d$sheets$Cover$min_rows <- 2L; d })
+  expect_true(result$structure_passed)
+  expect_identical(declared_findings(result)$rule_id, "field/Cover.title/mandatory")
+  change_rules(paths[[1L]], function(d) { d$sheets$Cover$cell_rows <- 2L; d })
   expect_error(read_validation_plan_from_rulesets(paths, model), "differs from model")
 })
 

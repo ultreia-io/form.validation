@@ -6,8 +6,8 @@ model:
 stage: structure
 sheets:
   Metadata:
-    rows: 5
-    columns: 3
+    cell_rows: 5
+    cell_columns: 3
   Observations:
     columns: 11
   Samples:

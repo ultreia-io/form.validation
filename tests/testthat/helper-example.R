@@ -8,8 +8,8 @@ resolved_fixture_model <- function(definition) {
 # Synthetic unit fixture; the installed example is owned exclusively by form.model.
 fixture_model <- function() {
   resolved_fixture_model(list(schema_version = "1.0.0", form = list(id = "fixture", version = "1"),
-    references = list(code_lists = list("sites")), sheets = list(
-      Cover = list(layout = list(kind = "cells", row_count = 1L, column_count = 1L),
+    sheets = list(
+      Cover = list(layout = list(kind = "cells"),
         fields = list(title = list(mandatory = TRUE, location = "A1", type = "string"))),
       Observations = list(layout = list(kind = "table", column_count = 4L, start_row = 1L),
         fields = list(
@@ -27,7 +27,7 @@ fixture_references <- function() list("code_lists/sites/code" = list(values = c(
 fixture_definition <- function() form.model::form_definition(fixture_model())
 field_model <- function(type, constraints = NULL, mandatory = TRUE) {
   d <- list(schema_version = "1.0.0", form = list(id = "values", version = "1"),
-            references = list(), sheets = list(Values = list(
+            sheets = list(Values = list(
               fields = list(value = c(list(mandatory = mandatory, type = type), constraints)),
               layout = list(kind = "table", column_count = 1L, start_row = 1L))))
   resolved_fixture_model(d)

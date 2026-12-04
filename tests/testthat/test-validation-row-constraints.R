@@ -7,7 +7,7 @@ row_constraint_model <- function(severity = "warning", primary = FALSE) {
   if (!is.null(severity)) sheet$at_least_one$severity <- severity
   if (primary) sheet$primary_key <- list("id")
   form.model::as_form_model(list(schema_version = "1.0.0", form = list(id = "rows", version = "1"),
-    references = list(), sheets = list(Details = sheet)))
+    sheets = list(Details = sheet)))
 }
 
 row_constraint_data <- function() {

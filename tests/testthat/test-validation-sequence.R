@@ -4,7 +4,7 @@
 # @return A checked synthetic form model.
 sequence_model <- function(type = "string", start = 1L) {
   resolved_fixture_model(list(schema_version = "1.0.0",
-    form = list(id = "sequence", version = "1"), references = list(),
+    form = list(id = "sequence", version = "1"),
     sheets = list(Items = list(layout = list(kind = "table", start_row = 1L),
       fields = list(batch = list(mandatory = TRUE, type = "string"),
         group = list(mandatory = TRUE, type = "string"),

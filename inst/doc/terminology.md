@@ -1,11 +1,4 @@
----
-title: "Terminology"
-output: rmarkdown::html_vignette
-vignette: >
-  %\VignetteIndexEntry{Terminology}
-  %\VignetteEngine{knitr::rmarkdown}
-  %\VignetteEncoding{UTF-8}
----
+# Terminology
 
 ## Main concepts
 
@@ -22,8 +15,7 @@ vignette: >
 | Submission           | The form or worksheet data supplied for validation.                               |
 | Validation rule      | A check of structure, field values or a business requirement.                     |
 | Validation plan      | An ordered set of rules prepared for a particular form model.                     |
-| Validation process   | A YAML file that selects and orders the rule files to execute.                    |
-| Validation stage     | A group of structural, field or business checks in the validation process.        |
+| Validation stage     | A group of structural, field or business checks in the validation plan.        |
 | Finding              | A reported issue with its severity and location in the submitted form.            |
 | Severity             | The level assigned to a finding: error, warning or information.                   |
 | Validation result    | The findings and execution status returned after running a validation plan.       |

@@ -83,7 +83,9 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #' duplicate rule IDs, and unsupported declarations raise generation errors.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model(
+#'   "examples/survey/form-model.yaml", "form.model"
+#' )
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)

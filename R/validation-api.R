@@ -114,7 +114,9 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 #' records rather than being confused with submitted-data validation failures.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model(
+#'   "examples/survey/form-model.yaml", "form.model"
+#' )
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)
@@ -387,7 +389,9 @@ signal_validation_incomplete <- function(message, sheet = NULL, field = NULL) {
 #' @return `x`, invisibly. Writes the status and finding/execution counts.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model(
+#'   "examples/survey/form-model.yaml", "form.model"
+#' )
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)

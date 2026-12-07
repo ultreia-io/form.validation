@@ -26,7 +26,9 @@
 #'   text in the Warning findings card. Other metadata is retained without interpretation.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model(
+#'   "examples/survey/form-model.yaml", "form.model"
+#' )
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)
@@ -152,7 +154,9 @@ prepare_validation_report_data <- function(result, model, reference_provenance =
 #'   errors are raised; the two-file write is not transactional.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model(
+#'   "examples/survey/form-model.yaml", "form.model"
+#' )
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)

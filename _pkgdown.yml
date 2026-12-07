@@ -8,7 +8,7 @@ reference:
   - title: Excel input
     contents: [read_workbook_cells]
   - title: YAML rules and CSV results
-    contents: [write_named_validation_rules, load_named_validation_plan, read_validation_schema, write_validation_rules, read_validation_plan_from_rulesets, read_validation_plan_from_process, write_validation_results_csv]
+    contents: [write_named_validation_rules, load_named_validation_plan, read_validation_schema, write_validation_rules, read_validation_plan_from_rulesets, write_validation_results_csv]
   - title: Reports
     contents: [prepare_validation_report_data, write_validation_report, preview_validation_report]
   - title: Batch workflow
@@ -18,36 +18,55 @@ reference:
   - title: Custom rules
     contents: [create_validation_rule, create_validation_finding, create_validation_findings, signal_validation_incomplete]
 articles:
-  - title: Getting started
-    navbar: Guides
-    contents: [terminology, form.validation, rules-authoring, validation-specification, downstream-packages, validation-reports]
+  - title: Guides
+    contents:
+      - form.validation
+      - rules-authoring
+      - downstream-packages
+  - title: Docs
+    contents:
+      - validation-specification
+      - validation-reports
+
 home:
   sidebar: false
 news:
   cran_dates: false
 navbar:
   structure:
-    left: [intro, reference, articles, news, coverage, community]
-    right: [search, github, lightswitch]
+    left:
+      - docs
+      - guides
+      - reference
+      - news
+      - coverage
+      - community
+    right:
+      - search
+      - github
+      - lightswitch
   components:
-    intro:
-      text: Getting started
-      href: articles/form.validation.html
-    articles:
-      text: Articles
+    docs:
+      text: Docs
       menu:
         - text: Terminology
-          href: articles/terminology.html
+          href: terminology.html
+        - text: Validation specification
+          href: articles/validation-specification.html
+        - text: Validation reports
+          href: articles/validation-reports.html
+    guides:
+      text: Guides
+      menu:
         - text: Getting started
           href: articles/form.validation.html
         - text: Authoring validation rules
           href: articles/rules-authoring.html
-        - text: Validation specification
-          href: articles/validation-specification.html
         - text: Using validation in your package
           href: articles/downstream-packages.html
-        - text: Validation reports
-          href: articles/validation-reports.html
+    reference:
+      text: R API
+      href: reference/index.html
     community:
       text: Community
       menu:

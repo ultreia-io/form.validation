@@ -7,7 +7,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Read the [Terminology](terminology.html) for the concepts used in this guide.
+Read the [Terminology](https://ultreia-io.github.io/form.validation/terminology.html) for the concepts used in this guide.
 
 
 ```{r setup, include=FALSE}
@@ -26,7 +26,7 @@ You will load the rules, validate sample data, inspect findings, and export CSV 
 
 ```{r}
 # Load the survey form model with its named reference bindings.
-form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
 ```
 
 ## Prepare the references
@@ -46,15 +46,16 @@ reference_values <- reference_preparation$references
 ## Prepare the validation plan
 
 ```{r}
-# Locate the survey validation process, rule files and business callback.
+# Locate the survey rule files and business callback.
 validation_directory <- system.file("examples", "survey", package = "form.validation")
 # Create an environment for the example business callback.
 validation_callbacks <- new.env(parent = baseenv())
-# Load the business callback used by the validation process.
+# Load the business callback used by the survey.
 sys.source(file.path(validation_directory, "business.R"), validation_callbacks)
-# Prepare validation using the resolved form model; the original definition remains unchanged.
-validation_rule_plan <- read_validation_plan_from_process(
-  file.path(validation_directory, "validation.yaml"), reference_preparation$model,
+# Read the saved validation rules in execution order.
+validation_rule_plan <- read_validation_plan_from_rulesets(
+  file.path(validation_directory, c("generated-validation.yaml", "business-validation.yaml")),
+  model = reference_preparation$model,
   checks = list(total_count = validation_callbacks$total_count))
 ```
 
@@ -200,7 +201,7 @@ if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
 # Use relative website links and installed resources in the package guide.
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   # Render links relative to the website article.
-  cat("- [Form model \u2014 form.yaml](../examples/survey/form.yaml)\n- [Populated form \u2014 form.xlsx](../examples/survey/form.xlsx)\n- [Empty form \u2014 form-empty.xlsx](../examples/survey/form-empty.xlsx)\n- [Validation process](../examples/survey/validation.yaml)\n- [Structure rules](../examples/survey/structure-validation.yaml)\n- [Field rules](../examples/survey/generated-validation.yaml)\n- [Business rules](../examples/survey/business-validation.yaml)\n- [Business callback](../examples/survey/business.R)\n")
+  cat("- [Form model \u2014 form-model.yaml](../examples/survey/form-model.yaml)\n- [Populated form \u2014 form.xlsx](../examples/survey/form.xlsx)\n- [Empty form \u2014 form-empty.xlsx](../examples/survey/form-empty.xlsx)\n- [Generated rules](../examples/survey/generated-validation.yaml)\n- [Business rules](../examples/survey/business-validation.yaml)\n- [Business callback](../examples/survey/business.R)\n")
 } else {
   # Point readers to the installed package resources.
   cat("Find the validation files with `system.file(\"examples\", \"survey\", package = \"form.validation\")` and the form files with `system.file(\"examples\", \"survey\", package = \"form.model\")`.\n")

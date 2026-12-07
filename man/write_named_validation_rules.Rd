@@ -24,7 +24,7 @@ write_named_validation_rules(
 \item{lookup_configuration}{Optional reference lookup definitions, resolved before generation.}
 }
 \value{
-Structure and generated field-rule paths, invisibly. Business files are untouched.
+Generated ruleset path, invisibly. Business files are untouched.
 }
 \description{
 Write validation rules for a named form model

@@ -7,9 +7,9 @@
 read_validation_plan_from_rulesets(paths, model, checks = list())
 }
 \arguments{
-\item{paths}{YAML paths ordered as structure, generated fields, then business files.}
+\item{paths}{YAML paths in execution order, generated file first, then business files.}
 
-\item{model}{Checked model supplying field definitions and layouts.}
+\item{model}{In-memory form model supplying the positions of fields and the callback context.}
 
 \item{checks}{Named callback functions, keyed by the last component of each custom rule ID.}
 }
@@ -20,15 +20,13 @@ A \code{validation_plan} for \code{\link[=validate_data]{validate_data()}}.
 Read a validation plan from explicit rule files
 }
 \details{
-Requires one structure and one field file, matching the model and rule version.
-Generated rule order, values and severity must match; stale files need regeneration.
-Enum and reference rules may set \code{ignore_case: false} for strict matching. Omitted or true
-ignores case for character values, without rewriting submitted values.
+Reads the saved structure and ordered rules. The model locates fields.
+The YAML supplies the checks and their parameters.
 Structural and business files may declare callbacks as \verb{namespace/[field/]callback}.
 Parameters reach callbacks through \code{config$rule}, including the optional field ID.
 Severity defaults to \code{error}, and description to the rule ID.
 YAML is parsed as data; callbacks must be supplied explicitly.
 }
 \seealso{
-\code{\link[=read_validation_plan_from_process]{read_validation_plan_from_process()}}, \code{\link[=read_validation_schema]{read_validation_schema()}}
+\code{\link[=load_named_validation_plan]{load_named_validation_plan()}}, \code{\link[=read_validation_schema]{read_validation_schema()}}
 }

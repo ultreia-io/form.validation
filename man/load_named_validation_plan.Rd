@@ -2,30 +2,34 @@
 % Please edit documentation in R/rules-api.R
 \name{load_named_validation_plan}
 \alias{load_named_validation_plan}
-\title{Load a named model and validation process}
+\title{Load generated and optional business rules for a named form}
 \usage{
 load_named_validation_plan(
   name,
   directory,
   checks = list(),
-  lookup_configuration = NULL
+  lookup_configuration = NULL,
+  model = form.model::load_form_model(name, directory),
+  business = character()
 )
 }
 \arguments{
-\item{name}{Prefix of \verb{<name>-form.yaml} and \verb{<name>-validation.yaml}.}
+\item{name}{Prefix shared by the generated and business rule filenames.}
 
-\item{directory}{Directory containing both files.}
+\item{directory}{Directory containing \verb{<name>-generated-validation.yaml} and optionally
+\verb{<name>-business-validation.yaml}.}
 
-\item{checks}{Named callback functions; see \code{\link[=read_validation_plan_from_rulesets]{read_validation_plan_from_rulesets()}}.}
+\item{checks}{Named callback functions for custom rules.}
 
-\item{lookup_configuration}{Optional reference lookup definitions, resolved before rule loading.}
+\item{lookup_configuration}{Optional catalogue configuration for model metadata.}
+
+\item{model}{Form model in memory. Defaults to the named model in the rules directory.}
+
+\item{business}{Additional business YAML paths in execution order.}
 }
 \value{
-A \code{validation_plan} containing the model and its checks.
+A validation plan loaded from the saved rules.
 }
 \description{
-Load a named model and validation process
-}
-\seealso{
-\code{\link[=read_validation_plan_from_process]{read_validation_plan_from_process()}} for a model and process stored separately.
+Load generated and optional business rules for a named form
 }

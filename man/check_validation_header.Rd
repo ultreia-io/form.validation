@@ -4,12 +4,10 @@
 \alias{check_validation_header}
 \title{Check shared validation document metadata}
 \usage{
-check_validation_header(document, model, path)
+check_validation_header(document, path)
 }
 \arguments{
 \item{document}{Parsed process or ruleset.}
-
-\item{model}{Checked form model.}
 
 \item{path}{Source path for errors.}
 }

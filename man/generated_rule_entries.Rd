@@ -4,13 +4,15 @@
 \alias{generated_rule_entries}
 \title{Describe generated field rules for serialization}
 \usage{
-generated_rule_entries(plan)
+generated_rule_entries(plan, stage)
 }
 \arguments{
 \item{plan}{Generated validation plan.}
+
+\item{stage}{Stage to serialize.}
 }
 \value{
-Ordered mapping from rule IDs to values and non-default severities.
+Ordered mapping from rule IDs to values and non-default options.
 }
 \description{
 Describe generated field rules for serialization

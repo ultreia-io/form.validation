@@ -4,15 +4,13 @@
 \alias{read_and_check_validation_ruleset}
 \title{Validate one parsed validation document}
 \usage{
-read_and_check_validation_ruleset(path, model)
+read_and_check_validation_ruleset(path)
 }
 \arguments{
 \item{path}{YAML path.}
-
-\item{model}{Checked form model.}
 }
 \value{
-The parsed document.
+Parsed validation document with normalized rule entries.
 }
 \description{
 Validate one parsed validation document

@@ -20,7 +20,7 @@ create_generated_rule_descriptor <- function(id, kind, severity = "error", sheet
 execution_rulesets <- function(rules) {
   ids <- vapply(rules, `[[`, character(1), "id")
   structural <- vapply(rules, function(rule) rule$stage == "structure", logical(1))
-  list(structure = ids[structural], content = ids[!structural])
+  list(structure = ids[structural], fields = ids[!structural])
 }
 
 #' Extract portable model identity through its public API
@@ -32,31 +32,17 @@ rules_model_identity <- function(model) {
   list(id = meta$form$id, version = meta$form$version)
 }
 
-#' Summarize model sheet dimensions
-#' @param model Checked form model.
-#' @return Named mappings in model sheet order.
-#' @keywords internal
-structure_sheets <- function(model) {
-  sheets <- form.model::get_form_sheets(model)
-  stats::setNames(lapply(names(sheets), function(name) {
-    layout <- sheets[[name]]$layout
-    if (layout$kind == "cells") {
-      return(list(cell_rows = layout$row_count, cell_columns = layout$column_count))
-    }
-    dimensions <- list(rows = layout$row_count, columns = layout$column_count)
-    Filter(Negate(is.null), dimensions)
-  }), names(sheets))
-}
-
 #' Describe generated field rules for serialization
 #' @param plan Generated validation plan.
-#' @return Ordered mapping from rule IDs to values and non-default severities.
+#' @param stage Stage to serialize.
+#' @return Ordered mapping from rule IDs to values and non-default options.
 #' @keywords internal
-generated_rule_entries <- function(plan) {
-  rules <- Filter(function(rule) rule$stage == "fields", plan$rules)
+generated_rule_entries <- function(plan, stage) {
+  rules <- Filter(function(rule) rule$stage == stage, plan$rules)
   entries <- lapply(rules, function(rule) {
     entry <- list(value = rule$value)
     if (rule$severity != "error") entry$severity <- rule$severity
+    if (identical(rule$ignore_case, FALSE)) entry$ignore_case <- FALSE
     entry
   })
   stats::setNames(entries, vapply(rules, `[[`, character(1), "id"))
@@ -66,136 +52,143 @@ generated_rule_entries <- function(plan) {
 
 #' Validate one parsed validation document
 #' @param path YAML path.
-#' @param model Checked form model.
-#' @return The parsed document.
+#' @return Parsed validation document with normalized rule entries.
 #' @keywords internal
-read_and_check_validation_ruleset <- function(path, model) {
+read_and_check_validation_ruleset <- function(path) {
   document <- read_rules_yaml(path)
-  if (!is.list(document) || is.null(names(document))) stop(path, ": expected a mapping", call. = FALSE)
-  required <- c("schema_version", "rules_version", "model", "stage")
-  if (!all(required %in% names(document))) stop(path, ": missing required document keys", call. = FALSE)
-  form.model::require_nonempty_string(document$stage, paste(path, "stage"))
-  if (!document$stage %in% c("structure", "fields", "business")) {
-    stop(path, ": unsupported stage: ", document$stage, call. = FALSE)
-  }
-  keys <- switch(document$stage, structure = c(required, "sheets"),
-                 fields = c(required, "rules"), business = c(required, "rules"))
-  if (document$stage == "structure" && "rules" %in% names(document)) keys <- c(keys, "rules")
-  check_rule_keys(document, keys, path)
-  check_validation_header(document, model, path)
-  if (document$stage != "structure" || "rules" %in% names(document)) {
-    form.model::require_unique_named_list(document[["rules"]], paste(path, "rules"))
-    document[["rules"]] <- lapply(document[["rules"]], function(rule) {
-      if (is.null(names(rule))) list(value = rule) else rule
+  check_rule_keys(document, c("schema_version", "rules_version", "model", "stages"), path)
+  check_validation_header(document, path)
+  stages <- document$stages
+  form.model::require_unique_named_list(stages, "stages")
+  if (!length(stages) || any(!names(stages) %in% c("structure", "fields")))
+    stop("Expected structure or fields stages", call. = FALSE)
+  for (stage in names(stages)) {
+    entries <- stages[[stage]]
+    form.model::require_unique_named_list(entries, paste(path, stage))
+    document$stages[[stage]] <- lapply(entries, function(entry) {
+      if (is.null(names(entry))) list(value = entry) else entry
     })
   }
-  if (document$stage == "structure") check_structure_sheets(document$sheets, path)
-  if (document$stage == "fields") check_generated_rules(document[["rules"]], path)
-  else check_custom_rules(document[["rules"]], path)
   document
 }
 
-#' Check ruleset order and shared version
-#' @param documents Parsed validation documents.
-#' @return The shared rules version, or an error.
-#' @keywords internal
-check_ruleset_sequence <- function(documents) {
-  stages <- unname(vapply(documents, `[[`, character(1), "stage"))
-  if (sum(stages == "structure") != 1L) stop("Supply exactly one structure validation file", call. = FALSE)
-  if (sum(stages == "fields") != 1L) stop("Supply exactly one generated field validation file", call. = FALSE)
-  expected_stages <- c("structure", "fields", rep("business", sum(stages == "business")))
-  if (!identical(stages, expected_stages)) {
-    stop("Validation stages must be ordered: structure, fields, business", call. = FALSE)
-  }
-  versions <- vapply(documents, `[[`, character(1), "rules_version")
-  if (length(unique(versions)) != 1L) stop("Validation files have different rules_version values", call. = FALSE)
-  versions[[1L]]
-}
-
-#' Check and bind model-derived rules
-#' @param plan Model-derived validation plan.
+#' Load the saved execution context and ordered rule descriptors
 #' @param documents Checked rulesets in execution order.
-#' @return The plan with field values from the matching generated file.
+#' @param model In-memory form model supplying field coordinates.
+#' @return A validation plan with field coordinates and executable rules.
 #' @keywords internal
-bind_generated_rules <- function(plan, documents) {
-  structure <- documents[[1L]]
-  expected_sheets <- structure_sheets(plan$model)
-  if (!identical(names(structure$sheets), names(expected_sheets)) ||
-      !rules_equal(structure$sheets, expected_sheets)) {
-    stop("Structure validation differs from model; regenerate it", call. = FALSE)
+bind_generated_rules <- function(documents, model) {
+  stages <- documents[[1L]]$stages
+  if (!setequal(names(stages), c("structure", "fields")))
+    stop("The first ruleset must contain generated structure and fields stages", call. = FALSE)
+  structural <- stages$structure
+  check_generated_rules(structural, "structure")
+  check_generated_rules(stages$fields, "fields")
+  identity <- rules_model_identity(model)
+  for (document in documents) {
+    if (!rules_equal(document$model, identity))
+      stop("Validation files have different model identity/version values", call. = FALSE)
   }
-  fields <- documents[[2L]]
-  fields$rules <- lapply(fields$rules, function(rule) {
-    if (identical(rule$severity, "error")) rule$severity <- NULL
+  execution_sheets <- lapply(form.model::get_form_sheets(model), "[", "layout")
+  sheets <- names(execution_sheets)
+  fields <- lapply(form.model::get_form_fields(model), function(field) {
+    field[intersect(c("id", "name", "sheet", "type", "column", "row"), names(field))]
+  })
+  lookups <- list()
+  rules <- lapply(names(structural), function(id) {
+    entry <- structural[[id]]
+    value <- entry$value
+    parts <- strsplit(id, "/", fixed = TRUE)[[1L]]
+    if (length(parts) != 3L || parts[1L] != "sheet" ||
+        !parts[3L] %in% c("present", "position", "column_count", "minimum_row_count", "minimum_column_count") ||
+        !parts[2L] %in% sheets)
+      stop("Unknown structural check: ", id, call. = FALSE)
+    if (parts[3L] == "present") {
+      if (!isTRUE(value)) stop("Expected true for ", id, call. = FALSE)
+    } else if (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
+        value < 1 || value != trunc(value))
+      stop("Expected a positive dimension or position for ", id, call. = FALSE)
+    rule <- create_generated_rule_descriptor(id, parts[3L], sheet = parts[2L], stage = "structure")
+    if (!is.null(entry$severity)) rule$severity <- entry$severity
+    rule$value <- value
     rule
   })
-  expected <- generated_rule_entries(plan)
-  comparable <- lapply(fields$rules, function(rule) {
-    rule$ignore_case <- NULL
-    rule
-  })
-  if (!identical(names(comparable), names(expected)) || !rules_equal(comparable, expected)) {
-    stop("Generated field validation differs from model; regenerate it", call. = FALSE)
+  positions <- Filter(function(rule) rule$kind == "position", rules)
+  if (anyDuplicated(vapply(positions, `[[`, numeric(1), "value")))
+    stop("Sheet positions must be unique", call. = FALSE)
+  entries <- stages$fields
+  for (id in names(entries)) {
+    entry <- entries[[id]]
+    parts <- strsplit(id, "/", fixed = TRUE)[[1L]]
+    if (length(parts) != 3L) stop("Invalid generated rule ID: ", id, call. = FALSE)
+    target <- parts[2L]
+    kind <- parts[3L]
+    severity <- if (is.null(entry$severity)) "error" else entry$severity
+    if (parts[1L] == "field" && target %in% names(fields) &&
+        kind %in% c("mandatory", "type", "required_field", "enum", "reference",
+          "minimum", "maximum", "maximum_field", "pattern", "sequence", "unique")) {
+      rule <- create_generated_rule_descriptor(id, kind, severity, fields[[target]]$sheet, target)
+      if (kind == "reference") {
+        rule$ignore_case <- !identical(entry$ignore_case, FALSE)
+        key <- entry$value$id
+        parts <- strsplit(key, "/", fixed = TRUE)[[1L]]
+        if (length(parts) != 3L) stop("Invalid lookup ID: ", key, call. = FALSE)
+        label <- attr(model, "reference_lookups", exact = TRUE)[[key]]$catalogue_label
+        if (is.null(label)) label <- parts[1L]
+        lookups[[key]] <- list(catalogue = parts[1L], table = parts[2L], name = parts[3L],
+          column = parts[3L], catalogue_label = label, matching = entry$value$matching,
+          ignore_case = rule$ignore_case)
+      }
+      if (kind == "enum" && identical(entry$ignore_case, FALSE)) rule$ignore_case <- FALSE
+    } else if (parts[1L] == "sheet" && target %in% sheets &&
+        kind %in% c("row_count", "primary_key_unique",
+          "parent_key", "unique_key", "at_least_one")) {
+      rule <- create_generated_rule_descriptor(id, kind, severity, sheet = target)
+      rule$value <- entry$value
+      if (kind != "row_count") {
+        keys <- if (kind == "parent_key") entry$value$fields else entry$value
+        key_ids <- paste(target, unlist(keys, use.names = FALSE), sep = ".")
+        if (!length(keys) || !all(key_ids %in% names(fields)))
+          stop("Unknown key field in saved rule: ", id, call. = FALSE)
+        rule$key_fields <- fields[key_ids]
+      }
+    } else stop("Unknown generated rule: ", id, call. = FALSE)
+    rule$value <- entry$value
+    rules[[length(rules) + 1L]] <- rule
   }
-  for (i in seq_along(plan$rules)) {
-    rule <- plan$rules[[i]]
-    if (rule$stage == "fields") {
-      plan$rules[[i]]$value <- fields$rules[[rule$id]]$value
-      if (rule$kind %in% c("enum", "reference") &&
-          !is.null(fields$rules[[rule$id]]$ignore_case))
-        plan$rules[[i]]$ignore_case <- fields$rules[[rule$id]]$ignore_case
-    }
-  }
-  plan
+  attr(model, "reference_lookups") <- lookups
+  structure(list(model = model, fields = fields, sheets = execution_sheets, rules = rules),
+    class = "validation_plan")
 }
 
 #' Bind custom rules to callbacks
 #' @param documents Parsed rulesets.
-#' @param model Checked form model.
+#' @param field_ids Saved field identifiers.
 #' @param checks Named callback functions.
 #' @return Custom rules in document order.
 #' @keywords internal
-bind_custom_rules <- function(documents, model, checks) {
+bind_custom_rules <- function(documents, field_ids, checks) {
   rules <- list()
-  field_ids <- names(form.model::get_form_fields(model))
-  documents <- Filter(function(document) document$stage != "fields", documents)
-  for (document in documents) for (id in names(document[["rules"]])) {
-    rule <- document[["rules"]][[id]]
-    target <- parse_business_rule_id(id)
-    check <- checks[[target$check]]
-    if (is.null(check)) stop("Missing custom check: ", target$check, " (", id, ")", call. = FALSE)
-    if (!is.null(target$field) && !target$field %in% field_ids) {
-      stop("Unknown business-rule field: ", target$field, call. = FALSE)
+  for (document in documents) for (stage in names(document$stages)) {
+    entries <- document$stages[[stage]]
+    check_custom_rules(entries, stage)
+    for (id in names(entries)) {
+      rule <- entries[[id]]
+      target <- parse_business_rule_id(id)
+      check <- checks[[target$check]]
+      if (is.null(check)) stop("Missing custom check: ", target$check, " (", id, ")", call. = FALSE)
+      if (!is.null(target$field) && !target$field %in% field_ids) {
+        stop("Unknown business-rule field: ", target$field, call. = FALSE)
+      }
+      severity <- if (is.null(rule$severity)) "error" else rule$severity
+      description <- if (is.null(rule$description)) id else rule$description
+      parameters <- rule[setdiff(names(rule), c("severity", "description"))]
+      if (!is.null(target$field)) parameters$field <- target$field
+      rules[[length(rules) + 1L]] <- create_validation_rule(
+        id, check, severity, description, parameters, stage = stage)
     }
-    severity <- if (is.null(rule$severity)) "error" else rule$severity
-    description <- if (is.null(rule$description)) id else rule$description
-    parameters <- rule[setdiff(names(rule), c("severity", "description"))]
-    if (!is.null(target$field)) parameters$field <- target$field
-    rules[[length(rules) + 1L]] <- create_validation_rule(
-      id, check, severity, description, parameters, stage = document$stage)
   }
   rules
-}
-
-#' Check declared sheet dimensions
-#' @param sheets Named sheet dimension mappings.
-#' @param path Source path for errors.
-#' @return Invisible `NULL`, or an error.
-#' @keywords internal
-check_structure_sheets <- function(sheets, path) {
-  form.model::require_unique_named_list(sheets, paste(path, "sheets"))
-  if (!length(sheets)) stop(path, ": sheets must not be empty", call. = FALSE)
-  for (name in names(sheets)) {
-    sheet <- sheets[[name]]
-    form.model::require_unique_named_list(sheet, paste(path, "sheet", name))
-    if (!length(sheet) || length(setdiff(names(sheet), c("rows", "columns", "cell_rows", "cell_columns")))) {
-      stop(path, ": sheet ", name, " must declare rows, columns, cell_rows or cell_columns", call. = FALSE)
-    }
-    for (value in sheet) if (!is.numeric(value) || length(value) != 1L || is.na(value) || value < 0) {
-      stop(path, ": sheet dimensions must be non-negative numbers", call. = FALSE)
-    }
-  }
-  invisible(NULL)
 }
 
 #' Check generated rule entries
@@ -259,17 +252,14 @@ check_custom_rules <- function(rules, path) {
 
 #' Check shared validation document metadata
 #' @param document Parsed process or ruleset.
-#' @param model Checked form model.
 #' @param path Source path for errors.
 #' @return Invisible `NULL`, or an error for unsupported or mismatched metadata.
 #' @keywords internal
-check_validation_header <- function(document, model, path) {
+check_validation_header <- function(document, path) {
   for (key in c("schema_version", "rules_version")) form.model::require_nonempty_string(document[[key]], paste(path, key))
   if (document$schema_version != "1.0.0") stop(path, ": unsupported schema_version", call. = FALSE)
   check_rule_keys(document$model, c("id", "version"), paste(path, "model"))
-  if (!rules_equal(document$model, rules_model_identity(model))) {
-    stop(path, ": model identity/version mismatch", call. = FALSE)
-  }
+  for (key in c("id", "version")) form.model::require_nonempty_string(document$model[[key]], key)
   invisible(NULL)
 }
 

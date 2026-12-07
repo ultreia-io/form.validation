@@ -6,7 +6,6 @@
 \usage{
 write_validation_rules(
   model,
-  structure_path,
   generated_path,
   version = "1.0.0",
   overwrite = FALSE
@@ -15,24 +14,24 @@ write_validation_rules(
 \arguments{
 \item{model}{Checked form.model model.}
 
-\item{structure_path}{Output structure YAML path.}
-
-\item{generated_path}{Output field-rule YAML path.}
+\item{generated_path}{Output YAML path for generated structure and field rules.}
 
 \item{version}{Version shared by all validation files.}
 
 \item{overwrite}{Replace existing matching generated files; defaults to \code{FALSE}.}
 }
 \value{
-Both paths, invisibly.
+The generated path, invisibly.
 }
 \description{
 Write model-derived validation files
 }
 \details{
-Preserves custom structural rules. Field rules use compact YAML;
+Business rules belong in a separate file. Generated rules use compact YAML;
 edit the form and regenerate when its definition changes.
-Explicit enum and reference \code{ignore_case} options are preserved when regenerating field rules.
+Each generation uses the model's enum settings and the resolved catalogue
+lookups. The generated file records \code{ignore_case: false} for case-sensitive
+comparisons and omits the option for the case-insensitive default.
 }
 \seealso{
 \code{\link[=write_named_validation_rules]{write_named_validation_rules()}}, \code{\link[=read_validation_plan_from_rulesets]{read_validation_plan_from_rulesets()}}

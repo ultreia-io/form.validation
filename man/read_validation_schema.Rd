@@ -18,5 +18,5 @@ validation files.
 }
 \examples{
 # Display the returned values.
-read_validation_schema()$stages
+read_validation_schema()$ruleset
 }

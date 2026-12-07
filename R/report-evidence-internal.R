@@ -13,6 +13,7 @@
 #'   Names must not conflict with evidence or report columns.
 #' @param findings Original `result$findings` corresponding to `tables`, supplying
 #'   structured primary-key expectations without parsing the formatted CSV text.
+#' @param primary_keys Primary key field names grouped by sheet.
 #' @param lookups Frozen reference lookup definitions, keyed by reference identifier.
 #' @return A serializable list with `schema_version`, `context_columns` and `parts`.
 #'   Each part (`reference`, `conversion`, `primary_key`) is a data frame
@@ -20,7 +21,7 @@
 #' @details Snapshot hashes distinguish reference cases; snapshot contents are not
 #'   included. Aggregates reuse these tables rather than collecting evidence again.
 #' @keywords internal
-prepare_report_evidence <- function(tables, provenance, context, findings, lookups = list()) {
+prepare_report_evidence <- function(tables, provenance, context, findings, lookups = list(), primary_keys = list()) {
   if (!is.list(context) || (length(context) && (is.null(names(context)) ||
       any(!nzchar(names(context))) || anyDuplicated(names(context))))) stop("context must be a named list")
   reserved <- c(names(tables$details), names(tables$summary), "report", "cells", "occurrences", "snapshot_sha256", "rows", "key_fields", "parent_sheet", "problem", "catalogue", "table", "lookup", "reference", "reason")
@@ -35,7 +36,7 @@ prepare_report_evidence <- function(tables, provenance, context, findings, looku
   parts <- list(
     reference = collect_reference_evidence(detail, findings, provenance, lookups, "", names(context)),
     conversion = collect_conversion_evidence(detail, "", names(context)),
-    primary_key = collect_primary_key_evidence(detail, findings, "", names(context)))
+    primary_key = collect_primary_key_evidence(detail, findings, "", names(context), primary_keys))
   parts <- lapply(parts, function(rows) { if (!is.null(rows)) rows$report <- NULL; rows })
   list(schema_version = 3L, catalogues = reference_catalogues(lookups), context_columns = as.list(names(context)), parts = parts)
 }
@@ -380,14 +381,20 @@ write_conversion_evidence <- function(parts, directory, report_filename, context
 #' Collect recorded primary-key failures
 #' @param detail Formatted finding rows with kind, rule, value, expectation, location and public metadata columns.
 #' @param findings Original findings corresponding to detail, with structured key values and expectations.
+#' @param primary_keys Primary key field names grouped by sheet.
 #' @param report Parent form report path relative to the current report context.
 #' @param context_columns Public metadata columns to retain.
 #' @return A compact evidence data frame, or `NULL` when no key findings exist.
 #' @details Separates missing components, duplicate keys and missing parent keys. Preserves declared component order and physical row ranges; every involved duplicate row contributes an occurrence. No key check is rerun.
 #' @keywords internal
-collect_primary_key_evidence <- function(detail, findings, report, context_columns) {
-  checks <- c("primary_key_present", "primary_key_unique", "parent_key")
+collect_primary_key_evidence <- function(detail, findings, report, context_columns, primary_keys) {
+  mandatory_ids <- unlist(lapply(names(primary_keys), function(sheet) {
+    fields <- unlist(primary_keys[[sheet]], use.names = FALSE)
+    if (length(fields)) paste0("field/", sheet, ".", fields, "/mandatory")
+  }), use.names = FALSE)
+  checks <- c("primary_key_unique", "parent_key")
   ids <- unlist(lapply(checks, function(check) paste0("sheet/", unique(detail$sheet), "/", check)))
+  ids <- c(ids, mandatory_ids)
   rows <- detail[detail$kind == "validation" & detail$rule_id %in% ids, , drop = FALSE]
   if (!nrow(rows)) return(NULL)
   raw <- findings[findings$rule_id %in% ids, , drop = FALSE]
@@ -396,10 +403,14 @@ collect_primary_key_evidence <- function(detail, findings, report, context_colum
     if (is.null(value) || (length(value) == 1L && is.na(value))) return("(missing)")
     if (is.character(value)) encodeString(value, quote = '\"') else format_csv_value(value)
   }, character(1)), collapse = " | "), character(1))
-  rows$problem <- ifelse(endsWith(rows$rule_id, "/primary_key_present"), "Missing components",
+  missing <- rows$rule_id %in% mandatory_ids
+  rows$value[missing] <- "(missing)"
+  rows$problem <- ifelse(missing, "Missing components",
     ifelse(endsWith(rows$rule_id, "/parent_key"), "Missing parent keys", "Duplicate keys"))
-  rows$key_fields <- vapply(raw$expected, function(value) paste(value$primary_key, collapse = ", "), character(1))
-  rows$parent_sheet <- vapply(raw$expected, function(value) {
+  rows$key_fields <- rows$field_label
+  rows$key_fields[!missing] <- vapply(raw$expected[!missing], function(value) paste(value$primary_key, collapse = ", "), character(1))
+  rows$parent_sheet <- ""
+  rows$parent_sheet[!missing] <- vapply(raw$expected[!missing], function(value) {
     if (is.null(value$parent_sheet)) "" else value$parent_sheet
   }, character(1))
   keys <- c("model_version", "rules_version", context_columns, "sheet", "parent_sheet", "key_fields", "problem", "value", "severity")

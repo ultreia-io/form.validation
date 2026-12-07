@@ -12,11 +12,11 @@ test_that('the bundled survey exposes hierarchy and field-rule failures', {
   # Blank rows deliberately exercise the mandatory and primary-key findings.
   expect_setequal(baseline$findings$rule_id[baseline$findings$severity == 'error'],
     c('field/Observations.station/mandatory', 'field/Observations.count/mandatory',
-      'field/Observations.active/mandatory', 'sheet/Observations/primary_key_present',
+      'field/Observations.active/mandatory', 'field/Observations.observation_id/mandatory',
       'field/Samples.station/mandatory', 'field/Samples.observation_id/mandatory',
-      'field/Samples.sample_no/mandatory', 'sheet/Samples/primary_key_present',
+      'field/Samples.sample_no/mandatory',
       'sheet/Notes/unique_key'))
-  expect_setequal(baseline$findings$row[grepl('/empty_rows$', baseline$findings$rule_id)], c(7L, 8L))
+  expect_setequal(baseline$findings$row[grepl('/mandatory$', baseline$findings$rule_id)], c(7L, 8L))
   expect_false(any(baseline$execution$status %in% c('failed', 'incomplete')))
 
   expect_identical(baseline$findings$row[baseline$findings$rule_id == 'sheet/Notes/unique_key'], c(6L, 7L))

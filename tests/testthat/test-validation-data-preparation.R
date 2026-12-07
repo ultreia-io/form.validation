@@ -56,7 +56,7 @@ test_that("failed preparation preserves structural results and blocks content", 
     expect_identical(result$execution$status[result$execution$rule_id == "data/prepare"], "failed")
     expect_true(all(result$execution$status[result$execution$stage != "structure" &
       result$execution$rule_id != "data/prepare" &
-      !grepl("^sheet/.+/(row_count|empty_rows)$", result$execution$rule_id)] == "skipped"))
+      !grepl("^sheet/.+/row_count$", result$execution$rule_id)] == "skipped"))
   }
   expect_identical(calls, 0L)
   expect_error(validate_data(plan, fixture_data(), prepare_data = TRUE), "prepare_data")

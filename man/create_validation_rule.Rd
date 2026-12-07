@@ -10,7 +10,7 @@ create_validation_rule(
   severity = "error",
   description = id,
   parameters = list(),
-  stage = "business"
+  stage = "fields"
 )
 }
 \arguments{
@@ -34,7 +34,7 @@ data as read-only; caches are private to one validation call.}
 \item{parameters}{Named list of rule-specific values, exposed as \code{config$rule}.
 This is separate from caller-supplied \code{config$custom}.}
 
-\item{stage}{\code{"business"} (default) or \code{"structure"}. Structural checks finish
+\item{stage}{\code{"fields"} (default) or \code{"structure"}. Structural checks finish
 before any field or business check, even when another structural check fails.}
 }
 \value{
@@ -42,7 +42,7 @@ A \code{validation_rule} list holding the ID, callback, severity, and descriptio
 }
 \description{
 Add a check that model declarations cannot express. The callback runs once
-per validation. Business callbacks run after structure and generated checks.
+per validation. A callback runs in the stage it declares.
 Structural callbacks run with all other structural checks and gate content.
 Field findings or execution failures never suppress business checks.
 }

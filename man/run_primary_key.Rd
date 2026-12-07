@@ -18,7 +18,7 @@ One finding per affected physical row, or an empty finding table.
 Execute an explicit primary-key or unique-key rule
 }
 \details{
-Presence uses the configured missing-value policy. Uniqueness compares
+Uniqueness compares
 complete, correctly typed keys using length-prefixed component encoding.
 Primary-key lookups are shared with later parent-key checks. Unique keys use
 a separate cache and never require missing components. Every duplicate row is reported.

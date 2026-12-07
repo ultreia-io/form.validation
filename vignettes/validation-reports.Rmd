@@ -43,7 +43,6 @@ Unfinished checks mean validation is incomplete, even when there are no error fi
 
 The Information findings card shows informational messages without affecting validation status.
 For each table sheet, it includes the loaded row count from the first data row, including blank rows.
-Blank rows between populated rows produce warnings; leading and trailing blank rows do not.
 Select the card to filter the report to information findings.
 
 ## Share or refresh the report

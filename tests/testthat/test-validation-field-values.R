@@ -29,8 +29,7 @@ test_that("integer, Boolean, date and datetime types have explicit representatio
   expect_true(all(declared_findings(integer)$rule_id == "field/Values.value/type"))
   boolean <- check("boolean", list(TRUE, FALSE, "true"))
   expect_identical(declared_findings(boolean)$row, 3L)
-  date <- check("date", list("2026-10-02", as.Date("2026-10-02"), "2026-02-30"),
-                list(enum = list("2026-10-02")))
+  date <- check("date", list("2026-10-02", as.Date("2026-10-02"), "2026-02-30"))
   expect_identical(declared_findings(date)$row, 3L)
   expect_identical(declared_findings(date)$rule_id, "field/Values.value/type")
   datetime <- check("datetime", list("2026-10-02T12:00:00Z", as.POSIXct("2026-10-02 12:00:00", tz = "UTC"),
@@ -39,11 +38,45 @@ test_that("integer, Boolean, date and datetime types have explicit representatio
   expect_identical(declared_findings(check("string", list(factor("x"))))$rule_id, "field/Values.value/type")
 })
 
+test_that("datetime patterns check ISO text in UTC", {
+  plan <- create_validation_plan(field_model("datetime", list(pattern = "^2026-")))
+  value <- list(
+    "2026-01-01T04:30:00Z",
+    as.POSIXct("2025-12-31 23:30:00", tz = "America/New_York"),
+    "2025-12-31T23:30:00Z",
+    as.POSIXct("2025-12-31 23:30:00", tz = "UTC")
+  )
+  findings <- declared_findings(validate_data(plan, list(Values = data.frame(value = I(value)))))
+  expect_identical(findings$rule_id, rep("field/Values.value/pattern", 2L))
+  expect_identical(findings$row, c(3L, 4L))
+
+  precise <- create_validation_plan(field_model("datetime", list(pattern = "T04:30:00\\.125Z$")))
+  data <- data.frame(value = I(list(value[[2L]] + 0.125)))
+  expect_identical(validate_data(precise, list(Values = data))$status, "valid")
+})
+
 test_that("enum membership is typed and empty optional values are ignored", {
   model <- field_model("integer", list(enum = list(1, 2)), mandatory = FALSE)
   result <- validate_data(create_validation_plan(model), list(Values = data.frame(value = c(1, 3, NA))))
   expect_identical(declared_findings(result)$row, 2L)
   expect_identical(declared_findings(result)$rule_id, "field/Values.value/enum")
+})
+
+test_that("text enums ignore case by default and respect a strict model declaration", {
+  for (type in c("string", "email")) {
+    values <- if (type == "string") c("kW", "KW") else c("alex@example.org", "ALEX@example.org")
+    data <- list(Values = data.frame(value = values))
+    allowed <- list(values[[1L]])
+    for (enum in list(allowed, list(values = allowed), list(values = allowed, ignore_case = TRUE))) {
+      plan <- create_validation_plan(field_model(type, list(enum = enum)))
+      expect_true(validate_data(plan, data)$valid)
+    }
+    strict <- list(values = allowed, ignore_case = FALSE)
+    plan <- create_validation_plan(field_model(type, list(enum = strict)))
+    findings <- declared_findings(validate_data(plan, data))
+    expect_identical(findings$rule_id, "field/Values.value/enum")
+    expect_identical(findings$row, 2L)
+  }
 })
 
 test_that("required_field depends on the companion value in the same row", {

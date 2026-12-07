@@ -14,7 +14,7 @@
 
 > `form.validation` checks submitted forms against their form models and produces findings with precise locations.
 
-Read the [Terminology](https://ultreia-io.github.io/form.validation/articles/terminology.html) for the concepts used throughout this documentation.
+Read the [Terminology](https://ultreia-io.github.io/form.validation/terminology.html) for the concepts used throughout this documentation.
 
 It prepares validation rules from form models and accepts explicit reference values and custom business checks.
 
@@ -23,11 +23,6 @@ Structural checks run first. Field and business checks run only when the form st
 Consumers can validate an Excel form or supply worksheet data directly, then inspect findings or produce reports.
 
 Batch operations reuse prepared validation plans and references, and reports can be rebuilt from saved results.
-
-## Related packages
-
-- [form.model](https://github.com/ultreia-io/form.model) defines forms and prepares their reference lookups.
-- [form.tools](https://github.com/ultreia-io/form.tools) writes and splits forms using their layouts and keys.
 
 ## Installation
 
@@ -68,3 +63,8 @@ Follow the [Getting started guide](https://ultreia-io.github.io/form.validation/
 - [Validation reports](https://ultreia-io.github.io/form.validation/articles/validation-reports.html)
 - [API reference](https://ultreia-io.github.io/form.validation/reference/index.html)
 - [Contributing](https://ultreia-io.github.io/form.validation/CONTRIBUTING.html) and [maintenance](https://ultreia-io.github.io/form.validation/DEVELOPMENT.html)
+
+## Related packages
+
+- [form.model](https://github.com/ultreia-io/form.model) defines forms and prepares their reference lookups.
+- [form.tools](https://github.com/ultreia-io/form.tools) writes and splits forms using their layouts and keys.

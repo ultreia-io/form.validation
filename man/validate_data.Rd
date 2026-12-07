@@ -33,7 +33,7 @@ checked reference keys across submissions.}
 \item{source}{One diagnostic label identifying the input file or submission.}
 
 \item{config}{Named list with optional \code{blank_strings} (default \code{FALSE}),
-\code{allow_extra_sheets} (default \code{TRUE}), and \code{custom} (default empty list).
+and \code{custom} (default empty list).
 \code{blank_strings = TRUE} treats \code{""} as absent; whitespace is never trimmed.
 \code{custom} carries options for callbacks. Unknown configuration keys are errors.}
 
@@ -71,7 +71,7 @@ report rendering are invoked. Data, references, and configuration are caller-own
 }
 \details{
 Every declared sheet is mandatory. Its absence is a validation error,
-while extra sheets are ignored by default. Empty tables have no records to
+while extra sheets are ignored. Empty tables have no records to
 check. No minimum record count or preamble extent is inferred from \code{start_row}.
 Fixed-cell worksheets are checked at their declared field addresses. Cells
 outside the supplied grid are treated as empty.
@@ -88,9 +88,7 @@ any structural error or unfinished check gates all content. Within content,
 other checks continue, including business callbacks. Warning and
 info findings do not make \code{valid} false, but incomplete execution never passes.
 After structure passes, generated table rules report the loaded row count from
-\code{start_row} as an info finding. Blank rows between populated rows produce
-warnings with physical row coordinates. Leading and trailing blank rows
-produce no row warning. These observations run before value preparation.
+\code{start_row} as an info finding even if value preparation fails.
 }
 \section{Errors}{
 
@@ -101,7 +99,9 @@ records rather than being confused with submitted-data validation failures.
 
 \examples{
 # Load the requested form model.
-form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+form_model_definition <- form.model::read_form_model(
+  "examples/survey/form-model.yaml", "form.model"
+)
 # Read the named reference lookup settings.
 catalogue_path <- system.file("examples/survey/catalogues/target",
   package = "form.model", mustWork = TRUE)

@@ -10,7 +10,7 @@ normalize_validation_options(config)
 \item{config}{Named list of supported options.}
 }
 \value{
-A list with both Boolean policies and a custom options list.
+A list with the blank-string policy and a custom options list.
 }
 \description{
 Normalize explicit execution options

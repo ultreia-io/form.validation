@@ -15,11 +15,8 @@ on:
         required: false
         type: string
 
-# Pages deployment needs write access to Pages and an OIDC identity token; sources remain read-only.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Only the most recent requested documentation deployment should remain active.
 concurrency:
@@ -27,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     # R is preinstalled in this Ubuntu image; no R download or installation is needed.
     container:
@@ -36,11 +33,6 @@ jobs:
     defaults:
       run:
         shell: bash
-
-    # Record the deployed URL in GitHub's Pages environment.
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     env:
       # Reuse dependency metadata while retaining pak's default daily refresh.
@@ -117,15 +109,28 @@ jobs:
           source("tools/build-site.R")
           file.create("docs/.nojekyll")
 
-      # Load the repository's Pages configuration for deployment.
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6.0.0
-
       # Package the generated docs/ directory as the artifact consumed by deploy-pages.
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Record the deployed URL in GitHub's Pages environment.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      # Load the repository's Pages configuration for deployment.
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6.0.0
 
       # Publish the uploaded site artifact and expose its URL to the environment above.
       - name: Deploy GitHub Pages

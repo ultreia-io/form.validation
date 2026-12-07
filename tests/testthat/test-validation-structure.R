@@ -10,22 +10,21 @@ test_that("valid data returns informational findings and model identity", {
   expect_output(print(result), "valid")
 })
 
-test_that("sheet presence, order, dimensions, and extra sheets are checked", {
+test_that("sheet presence, order, dimensions, are checked and extra sheets are ignored", {
   empty <- validate_fixture(list())
-  expect_identical(empty$findings$rule_id, c("sheet/Cover/presence", "sheet/Observations/presence"))
+  expect_identical(empty$findings$rule_id, c("sheet/Cover/present", "sheet/Observations/present"))
   data <- fixture_data()
   result <- validate_fixture(data[2])
   expect_identical(result$status, "invalid")
   expect_true(result$complete)
-  expect_true("sheet/Cover/presence" %in% result$findings$rule_id)
+  expect_identical(result$findings$rule_id, "sheet/Cover/present")
   expect_identical(result$execution$status[result$execution$rule_id == "field/Cover.title/type"], "skipped")
-  expect_true("workbook/sheets" %in% validate_fixture(data[2:1])$findings$rule_id)
+  expect_identical(validate_fixture(data[2:1])$findings$rule_id, c("sheet/Cover/position", "sheet/Observations/position"))
   data$Cover <- matrix("Example", 2, 3)
   expect_true(validate_fixture(data)$valid)
   data <- fixture_data()
-  data$Extra <- matrix(1)
+  data <- append(data, list(Extra = matrix(1)), after = 1L)
   expect_true(validate_fixture(data)$valid)
-  expect_false(validate_fixture(data, config = list(allow_extra_sheets = FALSE))$valid)
 })
 
 test_that("multi-row preambles are ignored and data retains physical coordinates", {
@@ -60,8 +59,8 @@ test_that("mandatory fields require a filled value", {
   expect_identical(declared_findings(validate_fixture(data))$rule_id, "field/Cover.title/mandatory")
   data$Cover <- matrix(character(), 0, 1)
   result <- validate_fixture(data)
-  expect_true(result$structure_passed)
-  expect_identical(declared_findings(result)$rule_id, "field/Cover.title/mandatory")
+  expect_false(result$structure_passed)
+  expect_identical(result$findings$rule_id, "sheet/Cover/minimum_row_count")
   data$Cover <- matrix("", 1, 1)
   expect_true(validate_fixture(data)$valid)
   expect_identical(declared_findings(validate_fixture(data, config = list(blank_strings = TRUE)))$rule_id,
@@ -74,14 +73,14 @@ test_that("all structure finishes before fields and business, and alone gates co
   calls <- 0L
   callback <- create_validation_rule("business/counter", function(...) { calls <<- calls + 1L; NULL })
   plan <- create_validation_plan(fixture_model(), list(callback))
-  expect_identical(names(plan$rulesets), c("structure", "content"))
-  expect_identical(tail(plan$rulesets$content, 1), "business/counter")
+  expect_identical(names(plan$rulesets), c("structure", "fields"))
+  expect_identical(tail(plan$rulesets$fields, 1), "business/counter")
   stages <- vapply(plan$rules, `[[`, character(1), "stage")
-  expect_identical(unique(stages), c("structure", "fields", "business"))
+  expect_identical(unique(stages), c("structure", "fields"))
   data <- fixture_data()
   data$Observations <- data$Observations[, 1:3]
   result <- validate_data(plan, data)
-  expect_identical(result$findings$rule_id, "sheet/Observations/layout")
+  expect_identical(result$findings$rule_id, "sheet/Observations/column_count")
   expect_identical(result$findings$message, "Expected column count: 4; found: 3")
   expect_true(all(result$execution$status[stages != "structure"] == "skipped"))
   expect_identical(calls, 0L)
@@ -98,7 +97,7 @@ test_that("failed or incomplete structural execution never invokes callbacks", {
   original <- form.validation:::run_generated_structure_check
   for (problem in c("incomplete", "failed")) {
     local_mocked_bindings(run_generated_structure_check = function(rule, context) {
-      if (rule$id == "workbook/sheets") {
+      if (rule$id == "sheet/Cover/present") {
         if (problem == "incomplete") signal_validation_incomplete("Structure unavailable")
         stop("Structure failed")
       }
@@ -107,7 +106,7 @@ test_that("failed or incomplete structural execution never invokes callbacks", {
     result <- validate_data(create_validation_plan(fixture_model(), list(callback)), fixture_data())
     expect_identical(result$status, problem)
     expect_identical(calls, 0L)
-    expect_identical(result$execution$status[result$execution$rule_id == "sheet/Observations/layout"], "completed")
+    expect_identical(result$execution$status[result$execution$rule_id == "sheet/Observations/column_count"], "completed")
     expect_true(all(result$execution$status[grepl("^(field/|business/)", result$execution$rule_id)] == "skipped"))
   }
 })
@@ -125,20 +124,17 @@ test_that("A1 cell locations retain physical finding coordinates", {
   expect_identical(declared_findings(result)$value[[1]], 42)
 })
 
-test_that("fixed field addresses beyond the supplied grid behave as blank cells", {
+test_that("fixed-cell height and width each have their own inclusive minimum", {
   d <- fixture_definition()
-  d$sheets$Cover$fields$title$location <- "AA2"
-  d$sheets$Cover$fields$comment <- list(location = "AB3", type = "string")
-  for (size in list(c(1L, 27L), c(2L, 26L))) {
+  d$sheets$Cover$fields$title$location <- "AB3"
+  plan <- create_validation_plan(resolved_fixture_model(d))
+  for (size in list(c(2L, 28L), c(3L, 27L), c(2L, 27L), c(3L, 28L), c(4L, 29L))) {
     data <- fixture_data()
-    data$Cover <- matrix("Present in the grid", size[[1L]], size[[2L]])
-    result <- validate_fixture(data, model = resolved_fixture_model(d))
-    expect_true(result$structure_passed)
-    finding <- declared_findings(result)
-    expect_identical(finding$rule_id, "field/Cover.title/mandatory")
-    expect_identical(finding$row, 2L)
-    expect_identical(finding$column, 27L)
+    data$Cover <- matrix("filled", size[1L], size[2L])
+    result <- validate_data(plan, data, fixture_references())
+    expected <- c(if (size[1L] < 3L) "sheet/Cover/minimum_row_count",
+      if (size[2L] < 28L) "sheet/Cover/minimum_column_count")
+    expect_identical(result$structure_passed, !length(expected))
+    expect_identical(declared_findings(result)$rule_id, as.character(expected))
   }
-  d$sheets$Cover$fields$title$mandatory <- FALSE
-  expect_true(validate_fixture(data, model = resolved_fixture_model(d))$valid)
 })

@@ -4,7 +4,13 @@
 \alias{collect_primary_key_evidence}
 \title{Collect recorded primary-key failures}
 \usage{
-collect_primary_key_evidence(detail, findings, report, context_columns)
+collect_primary_key_evidence(
+  detail,
+  findings,
+  report,
+  context_columns,
+  primary_keys
+)
 }
 \arguments{
 \item{detail}{Formatted finding rows with kind, rule, value, expectation, location and public metadata columns.}
@@ -14,6 +20,8 @@ collect_primary_key_evidence(detail, findings, report, context_columns)
 \item{report}{Parent form report path relative to the current report context.}
 
 \item{context_columns}{Public metadata columns to retain.}
+
+\item{primary_keys}{Primary key field names grouped by sheet.}
 }
 \value{
 A compact evidence data frame, or \code{NULL} when no key findings exist.

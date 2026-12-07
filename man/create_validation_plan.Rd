@@ -13,7 +13,7 @@ create_validation_plan(model, rules = list())
 }
 \value{
 A \code{validation_plan} with checked \code{model}, ordered \code{rules}, and
-\code{rulesets} grouping rule IDs into structure and merged content.
+\code{rulesets} grouping rule IDs into the structure and fields stages.
 Each rule has a stable \code{id}, \code{kind}, and \code{severity}; generated field rules
 also identify their model sheet and field. Treat plans as read-only and
 regenerate after editing a model. Direct plans have no \code{rules_version};
@@ -25,12 +25,13 @@ sheet and field checks. Append explicit custom rules without modifying the model
 }
 \details{
 Supported declarations include declared sheets, sheet order,
-table row and column counts, table start rows, mandatory fields,
+exact table widths, minimum fixed-cell dimensions, mandatory fields,
 all nine field types, enums, bounds, patterns, uniqueness, reference matching,
-and same-sheet conditional requiredness. Generated content rules also include
-table row counts (info) and internal empty-row checks (warning).
+and same-sheet conditional requiredness. Generated content rules also report
+table row counts as information.
 Sequence declarations generate consecutive numbering checks in worksheet order, within each group.
-Declared primary keys generate presence and composite uniqueness rules (error).
+Declared primary keys generate mandatory field rules for each component,
+plus a sheet-level uniqueness check for complete keys.
 Unique keys generate uniqueness checks for complete, correctly typed tuples only.
 \code{at_least_one} checks populated rows for a supplied selected value, using its
 declared severity or error by default. Zero and false are supplied values.
@@ -46,7 +47,9 @@ duplicate rule IDs, and unsupported declarations raise generation errors.
 
 \examples{
 # Load the requested form model.
-form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+form_model_definition <- form.model::read_form_model(
+  "examples/survey/form-model.yaml", "form.model"
+)
 # Read the named reference lookup settings.
 catalogue_path <- system.file("examples/survey/catalogues/target",
   package = "form.model", mustWork = TRUE)

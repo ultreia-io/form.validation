@@ -2,19 +2,19 @@
 % Please edit documentation in R/rules-internal.R
 \name{bind_generated_rules}
 \alias{bind_generated_rules}
-\title{Check and bind model-derived rules}
+\title{Load the saved execution context and ordered rule descriptors}
 \usage{
-bind_generated_rules(plan, documents)
+bind_generated_rules(documents, model)
 }
 \arguments{
-\item{plan}{Model-derived validation plan.}
-
 \item{documents}{Checked rulesets in execution order.}
+
+\item{model}{In-memory form model supplying field coordinates.}
 }
 \value{
-The plan with field values from the matching generated file.
+A validation plan with field coordinates and executable rules.
 }
 \description{
-Check and bind model-derived rules
+Load the saved execution context and ordered rule descriptors
 }
 \keyword{internal}

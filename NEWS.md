@@ -1,3 +1,12 @@
+# form.validation 0.10.0
+
+* [dependencies] Require form.model 0.10.0.
+* [feature] Load generated and optional business rules directly from their YAML files.
+* [feature] Run all structure rules before field rules.
+* [feature] Group generated rules by sheet and check fixed-cell dimensions separately.
+* [feature] Report one mandatory finding per missing primary-key component.
+* [feature] Apply date-time patterns to text.
+
 # form.validation 0.9.0
 
 * [feature] Validate fixed-cell worksheets at their declared field addresses. Cells outside the supplied grid are treated as empty.

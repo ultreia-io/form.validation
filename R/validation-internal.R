@@ -4,18 +4,15 @@
 
 #' Normalize explicit execution options
 #' @param config Named list of supported options.
-#' @return A list with both Boolean policies and a custom options list.
+#' @return A list with the blank-string policy and a custom options list.
 #' @keywords internal
 normalize_validation_options <- function(config) {
   form.model::require_unique_named_list(config, "config")
-  result <- list(blank_strings = FALSE, allow_extra_sheets = TRUE, custom = list())
+  result <- list(blank_strings = FALSE, custom = list())
   if (length(setdiff(names(config), names(result)))) stop("Unsupported configuration keys", call. = FALSE)
   for (key in names(config)) result[key] <- config[key]
-  for (key in c("blank_strings", "allow_extra_sheets")) {
-    if (!is.logical(result[[key]]) || length(result[[key]]) != 1L || is.na(result[[key]])) {
-      stop(key, " must be TRUE or FALSE", call. = FALSE)
-    }
-  }
+  if (!is.logical(result$blank_strings) || length(result$blank_strings) != 1L || is.na(result$blank_strings))
+    stop("blank_strings must be TRUE or FALSE", call. = FALSE)
   form.model::require_unique_named_list(result$custom, "config$custom")
   result
 }
@@ -29,34 +26,23 @@ normalize_validation_options <- function(config) {
 #' @keywords internal
 run_generated_structure_check <- function(rule, context) {
   data <- context$data
-  config <- context$config
   sheets <- context$sheets
-  findings <- list()
-  if (rule$kind == "sheets") {
-    expected <- names(sheets)
-    if (!config$allow_extra_sheets) {
-      for (name in setdiff(names(data), expected)) {
-        findings[[length(findings) + 1L]] <- create_validation_finding("Unexpected sheet", sheet = name,
-                                                              value = name, expected = expected)
-      }
-    }
-    actual <- as.character(names(data)[names(data) %in% expected])
-    order <- expected[expected %in% names(data)]
-    if (!identical(unname(actual), unname(order))) {
-      findings[[length(findings) + 1L]] <- create_validation_finding("Sheets are out of definition order",
-                                                            value = actual, expected = order)
-    }
-    return(bind_findings(findings))
+  if (rule$kind == "present") {
+    if (rule$sheet %in% names(data)) return(NULL)
+    return(create_validation_finding("Mandatory sheet is absent", sheet = rule$sheet,
+      value = FALSE, expected = TRUE))
+  }
+  if (rule$kind == "position") {
+    actual <- match(rule$sheet, context$actual_order)
+    expected <- match(rule$sheet, context$expected_order)
+    if (actual == expected) return(NULL)
+    return(create_validation_finding("Sheet is out of definition order", sheet = rule$sheet,
+      value = actual, expected = expected))
   }
   sheet <- sheets[[rule$sheet]]
   grid <- data[[rule$sheet]]
-  if (rule$kind == "presence") {
-    if (is.null(grid)) return(create_validation_finding("Mandatory sheet is absent",
-      sheet = rule$sheet, value = FALSE, expected = TRUE))
-    return(NULL)
-  }
   if (!is.null(rule$field)) return(run_generated_field_check(rule, context))
-  if (rule$kind %in% c("primary_key_present", "primary_key_unique", "unique_key")) {
+  if (rule$kind %in% c("primary_key_unique", "unique_key")) {
     return(run_primary_key(rule, context))
   }
   if (rule$kind == "parent_key") return(run_parent_key(rule, context))
@@ -67,35 +53,19 @@ run_generated_structure_check <- function(rule, context) {
     return(create_validation_finding("Number of data rows in the table.",
       sheet = rule$sheet, value = count))
   }
-  if (rule$kind == "empty_rows") {
-    if (nrow(grid) < layout$start_row) return(NULL)
-    rows <- seq.int(layout$start_row, nrow(grid))
-    columns <- unique(vapply(form.model::get_form_fields(context$model, rule$sheet),
-      function(field) as.integer(field$column), integer(1)))
-    occupied <- rep(FALSE, length(rows))
-    for (column in columns[columns <= ncol(grid)]) {
-      values <- if (is.data.frame(grid)) grid[[column]] else grid[, column]
-      occupied <- occupied | vapply(as.list(values[rows]), function(value) {
-        length(value) > 0L && !all(is.na(value)) && !identical(value, "")
-      }, logical(1))
-    }
-    filled <- which(occupied)
-    if (length(filled) < 2L) return(NULL)
-    gaps <- which(!occupied & seq_along(rows) > min(filled) & seq_along(rows) < max(filled))
-    if (!length(gaps)) return(NULL)
-    return(create_validation_findings("Empty row between populated rows", row = rows[gaps], sheet = rule$sheet))
+  if (rule$kind == "column_count") {
+    columns <- ncol(grid)
+    if (columns == rule$value) return(NULL)
+    message <- sprintf("Expected column count: %s; found: %s", rule$value, columns)
+    return(create_validation_finding(message, sheet = rule$sheet,
+      value = columns, expected = rule$value))
   }
-  if (rule$kind == "layout") {
-    for (key in c("row_count", "column_count")) {
-      actual <- if (key == "row_count") nrow(grid) else ncol(grid)
-      if (!is.null(layout[[key]]) && actual != layout[[key]]) {
-        dimension <- if (key == "row_count") "row" else "column"
-        message <- sprintf("Expected %s count: %s; found: %s", dimension, layout[[key]], actual)
-        findings[[length(findings) + 1L]] <- create_validation_finding(message,
-          sheet = rule$sheet, value = actual, expected = layout[[key]])
-      }
-    }
-    return(bind_findings(findings))
+  if (rule$kind %in% c("minimum_row_count", "minimum_column_count")) {
+    rows <- rule$kind == "minimum_row_count"
+    actual <- if (rows) nrow(grid) else ncol(grid)
+    if (actual >= rule$value) return(NULL)
+    return(create_validation_finding(sprintf("Expected at least %d %s; found: %d", rule$value,
+      if (rows) "rows" else "columns", actual), sheet = rule$sheet, value = actual, expected = rule$value))
   }
   stop("Unsupported generated rule kind: ", rule$kind, call. = FALSE)
 }
@@ -151,6 +121,13 @@ run_generated_field_check <- function(rule, context) {
     bad <- rows[values[match(rows, eligible)] > upper$values[match(rows, upper$eligible)]]
     problem <- paste("Value exceeds", value); expected <- value
   } else if (kind == "pattern") {
+    if (field$type == "datetime") {
+      values <- vapply(cells$original[eligible], function(x) {
+        if (is.character(x)) return(x)
+        timestamp <- format(x, "%Y-%m-%dT%H:%M:%OS6", tz = "UTC")
+        paste0(sub("\\.?0+$", "", timestamp), "Z")
+      }, character(1))
+    }
     bad <- eligible[!grepl(value, values, perl = TRUE)]
     problem <- "Value does not match pattern"; expected <- value
   } else if (kind == "reference") {
@@ -195,6 +172,7 @@ run_generated_field_check <- function(rule, context) {
 #' @return Original values, physical coordinates, and filled/type masks.
 #' @keywords internal
 get_prepared_field_cells <- function(field, context) {
+  field <- context$fields[[field$id]]
   key <- paste0("field/", field$id)
   if (exists(key, context$cache, inherits = FALSE)) return(context$cache[[key]])
   cells <- extract_field_cells(field, context$sheets[[field$sheet]], context$data, context$config)
@@ -312,7 +290,7 @@ prepare_lookup_index_from_snapshot <- function(id, snapshot, ignore_case = TRUE,
 #' @param rule Generated descriptor with ordered key fields and local field names.
 #' @param context Validation inputs and a cache cleared after preparation.
 #' @return One finding per affected physical row, or an empty finding table.
-#' @details Presence uses the configured missing-value policy. Uniqueness compares
+#' @details Uniqueness compares
 #'   complete, correctly typed keys using length-prefixed component encoding.
 #'   Primary-key lookups are shared with later parent-key checks. Unique keys use
 #'   a separate cache and never require missing components. Every duplicate row is reported.
@@ -330,17 +308,11 @@ run_primary_key <- function(rule, context) {
     lookup <- new.env(hash = TRUE, parent = emptyenv())
     if (length(encoded)) list2env(stats::setNames(rep(list(TRUE), length(unique(encoded))), unique(encoded)), lookup)
     context$cache[[cache_key]] <- list(cells = cells, rows = cells[[1L]]$rows,
-      complete = complete, typed = typed, eligible = eligible,
       duplicates = eligible[duplicated(encoded) | duplicated(encoded, fromLast = TRUE)], lookup = lookup)
   }
   key <- context$cache[[cache_key]]
-  if (rule$kind == "primary_key_present") {
-    bad <- which(!key$complete)
-    message <- "Primary key contains missing values."
-  } else {
-    bad <- key$duplicates
-    message <- if (key_kind == "unique_key") "Unique key is not unique." else "Primary key is not unique."
-  }
+  bad <- key$duplicates
+  message <- if (key_kind == "unique_key") "Unique key is not unique." else "Primary key is not unique."
   values <- lapply(bad, function(i) lapply(key$cells, function(cells) cells$original[[i]]))
   create_validation_findings(message, row = key$rows[bad], sheet = rule$sheet,
     value = values, expected = list(stats::setNames(list(unlist(rule$value, use.names = FALSE)), key_kind)))
@@ -380,7 +352,7 @@ run_parent_key <- function(rule, context) {
 #'   as supplied values; type validity remains the responsibility of type checks.
 #' @keywords internal
 run_at_least_one <- function(rule, context) {
-  fields <- form.model::get_form_fields(context$model, rule$sheet)
+  fields <- Filter(function(field) identical(field$sheet, rule$sheet), context$fields)
   all_cells <- lapply(fields, get_prepared_field_cells, context = context)
   selected <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
   occupied <- Reduce(`|`, lapply(all_cells, `[[`, "filled"))

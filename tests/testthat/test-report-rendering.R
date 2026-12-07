@@ -73,14 +73,14 @@ test_that("summary grouping retains stage and messages include fixed-cell defect
     create_validation_rule("review/business", finding, "warning")))
   before <- result
   report <- prepare_validation_report_data(result, fixture_model())
-  expect_identical(report$sheets[[1]]$summary$stage, c("Structure", "Field", "Business"))
+  expect_identical(report$sheets[[1]]$summary$stage, c("Structure", "Field", "Field"))
   expect_identical(report$sheets[[1]]$summary$count, c(1L, 1L, 1L))
   expect_identical(names(report$sheets[[1]]$details)[1:2], c("severity", "stage"))
   expect_identical(result, before)
   data <- fixture_data(); data$Cover <- matrix(character(), 0, 0)
   report <- prepare_validation_report_data(validate_fixture(data), fixture_model())
-  expect_identical(report$sheets[[1]]$details$stage, "Field")
-  expect_match(report$sheets[[1]]$details$message, "Mandatory value is empty")
+  expect_identical(report$sheets[[1]]$details$stage, rep("Structure", 2L))
+  expect_true(all(grepl("Expected at least", report$sheets[[1]]$details$message)))
 })
 
 test_that("individual and aggregate reports retain informational counts and cards", {

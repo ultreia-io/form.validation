@@ -21,8 +21,6 @@ Store the survey files and callback in these locations:
 inst/forms/
   survey-form.yaml
   catalogues-configuration.yaml
-  survey-validation.yaml
-  survey-structure-validation.yaml
   survey-generated-validation.yaml
   survey-business-validation.yaml
 R/
@@ -56,9 +54,10 @@ Preparation retains catalogue file paths and checksums for evidence reports.
 Register the callback defined in `R/checks.R`:
 
 ```r
-# Prepare validation from the resolved form model, leaving the original definition unchanged.
-validation_plan <- form.validation::read_validation_plan_from_process(
-  file.path(validation_directory, "survey-validation.yaml"), reference_preparation$model,
+# Read the saved validation rules in execution order.
+validation_plan <- form.validation::load_named_validation_plan(
+  "survey", validation_directory,
+  model = reference_preparation$model,
   checks = list(total_count = total_count))
 ```
 

@@ -7,11 +7,11 @@ resolved_fixture_model <- function(definition) {
 
 # Synthetic unit fixture; the installed example is owned exclusively by form.model.
 fixture_model <- function() {
-  resolved_fixture_model(list(schema_version = "1.0.0", form = list(id = "fixture", version = "1"),
+  resolved_fixture_model(list(schema_version = "1.0.0", form = list(id = "fixture", version = "1", kind = "workbook"),
     sheets = list(
       Cover = list(layout = list(kind = "cells"),
         fields = list(title = list(mandatory = TRUE, location = "A1", type = "string"))),
-      Observations = list(layout = list(kind = "table", column_count = 4L, start_row = 1L),
+      Observations = list(layout = list(kind = "table", start_row = 1L),
         fields = list(
           id = list(mandatory = TRUE, type = "string", pattern = "^S[0-9]{2}$", unique = TRUE),
           amount = list(type = "number", minimum = 0, maximum = 100),
@@ -26,10 +26,10 @@ fixture_data <- function() {
 fixture_references <- function() list("code_lists/sites/code" = list(values = c("north", "south")))
 fixture_definition <- function() form.model::form_definition(fixture_model())
 field_model <- function(type, constraints = NULL, mandatory = TRUE) {
-  d <- list(schema_version = "1.0.0", form = list(id = "values", version = "1"),
+  d <- list(schema_version = "1.0.0", form = list(id = "values", version = "1", kind = "workbook"),
             sheets = list(Values = list(
               fields = list(value = c(list(mandatory = mandatory, type = type), constraints)),
-              layout = list(kind = "table", column_count = 1L, start_row = 1L))))
+              layout = list(kind = "table", start_row = 1L))))
   resolved_fixture_model(d)
 }
 validate_fixture <- function(data = fixture_data(), references = fixture_references(),
@@ -43,7 +43,7 @@ read_upstream_catalogues <- function() {
 }
 
 upstream_model <- function() form.model::resolve_form_catalogue_lookups(
-  form.model::read_form_model("examples/survey/form.yaml", "form.model"), read_upstream_catalogues())
+  form.model::read_form_model("examples/survey/form-model.yaml", "form.model"), read_upstream_catalogues())
 upstream_references <- function() list(
   "code_lists/observers/code" = list(values = "ALICE"),
   "code_lists/stations/code" = list(values = c("001", "002")),
@@ -72,5 +72,5 @@ upstream_checks <- function() {
 # Keep field/custom-rule assertions independent of automatic table observations.
 declared_findings <- function(result) {
   rows <- result$findings
-  rows[!grepl("^sheet/.+/(row_count|empty_rows)$", rows$rule_id), , drop = FALSE]
+  rows[!grepl("^sheet/.+/row_count$", rows$rule_id), , drop = FALSE]
 }

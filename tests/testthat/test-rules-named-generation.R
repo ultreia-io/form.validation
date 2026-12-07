@@ -3,28 +3,28 @@ test_that("named generation preserves paths and reads the form family", {
   directory <- tempfile()
   dir.create(directory)
   on.exit(unlink(directory, recursive = TRUE))
-  file.copy(system.file("examples/survey/form.yaml", package = "form.model"),
+  file.copy(system.file("examples/survey/form-model.yaml", package = "form.model"),
             file.path(directory, "survey-form.yaml"))
   expect_error(load_named_validation_plan("survey", directory, lookup_configuration = configuration), "Missing YAML file")
   paths <- write_named_validation_rules("survey", directory, version = "1", lookup_configuration = configuration)
-  expect_named(paths, c("structure", "generated"))
-  expect_identical(basename(paths), c("survey-structure-validation.yaml",
-                                      "survey-generated-validation.yaml"))
-  process <- list(schema_version = "1.0.0", rules_version = "1",
-                  model = list(id = "survey", version = "2026.2"),
-                  rulesets = list(structure = basename(paths[["structure"]]),
-                                  content = list(basename(paths[["generated"]]))))
-  process_path <- file.path(directory, "survey-validation.yaml")
-  yaml::write_yaml(process, process_path)
+  expect_identical(basename(paths), "survey-generated-validation.yaml")
   plan <- load_named_validation_plan("survey", directory, lookup_configuration = configuration)
-  expect_identical(form.model::form_definition(plan$model),
-                   form.model::form_definition(upstream_model()))
+  expect_named(read_rules_yaml(paths)$stages, c("structure", "fields"))
+  for (stage in c("structure", "fields")) {
+    rules <- Filter(function(rule) rule$stage == stage && !is.null(rule$sheet), plan$rules)
+    blocks <- rle(vapply(rules, `[[`, character(1), "sheet"))
+    expect_identical(blocks$values, names(form.model::get_form_sheets(plan$model)))
+    if (stage == "fields") {
+      first <- rules[cumsum(c(1L, head(blocks$lengths, -1L)))]
+      for (rule in first) if (plan$sheets[[rule$sheet]]$layout$kind == "table")
+        expect_identical(rule$kind, "row_count")
+    }
+  }
+  expect_identical(form.model::get_form_metadata(plan$model), form.model::get_form_metadata(upstream_model()))
   expect_true(validate_data(plan, upstream_data(), upstream_references())$valid)
   expect_error(write_named_validation_rules("survey", directory, lookup_configuration = configuration), "File exists")
   business <- file.path(directory, "survey-business-validation.yaml")
   file.copy(system.file("examples/survey/business-validation.yaml", package = "form.validation"), business)
-  process$rulesets$content <- c(process$rulesets$content, list(basename(business)))
-  yaml::write_yaml(process, process_path)
   expect_error(load_named_validation_plan("survey", directory, lookup_configuration = configuration), "Missing custom check")
   callbacks <- new.env(parent = baseenv())
   sys.source(system.file("examples/survey/business.R", package = "form.validation"), callbacks)
@@ -35,7 +35,13 @@ test_that("named generation preserves paths and reads the form family", {
   write_named_validation_rules("survey", directory, version = "1", overwrite = TRUE, lookup_configuration = configuration)
   expect_identical(readLines(business), before)
   writeLines("invalid: yaml", business)
-  expect_error(load_named_validation_plan("survey", directory, checks, lookup_configuration = configuration), "missing required document keys")
+  expect_error(load_named_validation_plan("survey", directory, checks, lookup_configuration = configuration), "expected keys")
   expect_error(load_named_validation_plan("../survey", directory), "expected a model name")
-  expect_error(load_named_validation_plan("other", directory), "does not exist|not found")
+  model <- upstream_model()
+  unlink(file.path(directory, "survey-form.yaml"))
+  file.copy(system.file("examples/survey/business-validation.yaml", package = "form.validation"),
+            business, overwrite = TRUE)
+  saved_plan <- load_named_validation_plan("survey", directory, checks = checks, model = model)
+  expect_true(validate_data(saved_plan, upstream_data(), upstream_references())$valid)
+  expect_error(load_named_validation_plan("other", directory, model = model), "Missing YAML file")
 })

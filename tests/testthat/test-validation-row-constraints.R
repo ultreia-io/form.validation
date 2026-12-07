@@ -6,7 +6,7 @@ row_constraint_model <- function(severity = "warning", primary = FALSE) {
       category = list(type = "string"), count = list(type = "integer"), confirmed = list(type = "boolean")))
   if (!is.null(severity)) sheet$at_least_one$severity <- severity
   if (primary) sheet$primary_key <- list("id")
-  form.model::as_form_model(list(schema_version = "1.0.0", form = list(id = "rows", version = "1"),
+  form.model::as_form_model(list(schema_version = "1.0.0", form = list(id = "rows", version = "1", kind = "workbook"),
     sheets = list(Details = sheet)))
 }
 
@@ -50,6 +50,37 @@ test_that("row completeness respects preparation and empty-row boundaries", {
   expect_true(all(default$findings$severity[default$findings$rule_id == "sheet/Details/at_least_one"] == "error"))
 })
 
+test_that("primary key components generate mandatory rules without mandatory declarations", {
+  definition <- form.model::form_definition(row_constraint_model())
+  definition$sheets$Details$primary_key <- list("id", "parent")
+  definition$sheets$Details$fields$parent$mandatory <- FALSE
+  model <- form.model::as_form_model(definition)
+  directory <- withr::local_tempdir()
+  paths <- file.path(directory, "generated.yaml")
+  write_validation_rules(model, paths, version = "1")
+
+  rules <- yaml::read_yaml(paths)$stages$fields
+  expect_identical(rules[["field/Details.id/mandatory"]], TRUE)
+  expect_identical(rules[["field/Details.parent/mandatory"]], TRUE)
+  expect_null(rules[["field/Details.category/mandatory"]])
+
+  data <- row_constraint_data()
+  data$Details <- head(data$Details, 3L)
+  data$Details$id[2L] <- NA_character_
+  data$Details$parent[3L] <- NA_character_
+  plan <- read_validation_plan_from_rulesets(paths, model)
+  result <- validate_data(plan, data)
+  findings <- declared_findings(result)
+  expect_identical(findings$row[findings$rule_id == "field/Details.id/mandatory"], 2L)
+  expect_identical(findings$row[findings$rule_id == "field/Details.parent/mandatory"], 3L)
+  expect_false("sheet/Details/primary_key_present" %in% names(rules))
+  expect_false("sheet/Details/primary_key_present" %in% findings$rule_id)
+  evidence <- prepare_validation_report_data(result, model)$evidence$parts$primary_key
+  expect_setequal(evidence$key_fields, c("id", "parent"))
+  expect_identical(evidence$problem, rep("Missing components", 2L))
+  expect_equal(sum(evidence$occurrences), 2L)
+})
+
 test_that("primary and unique key caches remain independent", {
   data <- row_constraint_data()
   data$Details$id[2:3] <- "same"
@@ -71,19 +102,20 @@ test_that("optional keys ignore incorrectly typed components", {
   expect_identical(result$findings$row[result$findings$rule_id == "field/Details.category/type"], c(2L, 3L))
 })
 
-test_that("row constraints round-trip generated YAML and reject stale definitions", {
+test_that("row constraints retain their generated settings after the source model changes", {
   directory <- withr::local_tempdir()
-  paths <- file.path(directory, c("structure.yaml", "generated.yaml"))
+  paths <- file.path(directory, "generated.yaml")
   model <- row_constraint_model()
-  write_validation_rules(model, paths[[1]], paths[[2]], version = "1")
+  write_validation_rules(model, paths, version = "1")
   loaded <- read_validation_plan_from_rulesets(paths, model)
   expect_identical(loaded$rules, create_validation_plan(model)$rules)
   expect_identical(validate_data(loaded, row_constraint_data())$findings,
     validate_data(create_validation_plan(model), row_constraint_data())$findings)
   d <- form.model::form_definition(model)
   d$sheets$Details$at_least_one$severity <- "error"
-  expect_error(read_validation_plan_from_rulesets(paths, form.model::as_form_model(d)), "differs from model")
+  expect_identical(read_validation_plan_from_rulesets(paths, form.model::as_form_model(d))$rules, loaded$rules)
   d <- form.model::form_definition(model)
   d$sheets$Details$unique_key <- list("category")
-  expect_error(read_validation_plan_from_rulesets(paths, form.model::as_form_model(d)), "differs from model")
+  write_validation_rules(form.model::as_form_model(d), paths, overwrite = TRUE)
+  expect_false(identical(read_validation_plan_from_rulesets(paths, form.model::as_form_model(d))$rules, loaded$rules))
 })

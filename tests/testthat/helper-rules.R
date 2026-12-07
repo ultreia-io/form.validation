@@ -1,10 +1,7 @@
 rule_paths <- function() {
   directory <- tempfile()
   dir.create(directory)
-  paths <- file.path(directory, c("structure-validation.yaml",
-                                  "generated-validation.yaml"))
-  write_validation_rules(fixture_model(), paths[[1L]], paths[[2L]], version = "1")
-  paths
+  write_validation_rules(fixture_model(), file.path(directory, "generated-validation.yaml"), version = "1")
 }
 change_rules <- function(path, change) {
   document <- form.validation:::read_rules_yaml(path)
@@ -13,8 +10,7 @@ change_rules <- function(path, change) {
 business_path <- function() {
   path <- tempfile(fileext = ".yaml")
   yaml::write_yaml(list(schema_version = "1.0.0", rules_version = "1",
-    model = list(id = "fixture", version = "1"), stage = "business",
-    rules = list(`business/total_amount` = list(severity = "warning", maximum = 10))), path)
+    model = list(id = "fixture", version = "1"), stages = list(fields = list(`business/total_amount` = list(severity = "warning", maximum = 10)))), path)
   path
 }
 limit_check <- function(model, data, references, config) {

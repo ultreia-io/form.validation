@@ -19,7 +19,7 @@ test_that('a survey batch freezes inputs and prepares reports from saved results
   saved <- readRDS(file.path(plan$directory, plan$files$result[[1]]))$result
   expect_true(saved$structure_passed)
   expect_true(saved$complete)
-  expect_true('sheet/Samples/primary_key_present' %in% saved$findings$rule_id)
+  expect_true('field/Samples.sample_no/mandatory' %in% saved$findings$rule_id)
   reports <- write_validation_batch_reports(plan)
   expect_true(dir.exists(reports))
   publication <- prepare_validation_batch_publication(plan, comment = 'Survey batch')

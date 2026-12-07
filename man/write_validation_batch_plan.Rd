@@ -44,7 +44,7 @@ Each relative path must consist of these components followed by a filename.}
 \item{packages}{Optional consumer package names to record with engine versions.}
 
 \item{config}{Named list with optional \code{blank_strings} (default \code{FALSE}),
-\code{allow_extra_sheets} (default \code{TRUE}), and \code{custom} (default empty list).
+and \code{custom} (default empty list).
 \code{blank_strings = TRUE} treats \code{""} as absent; whitespace is never trimmed.
 \code{custom} carries options for callbacks. Unknown configuration keys are errors.}
 

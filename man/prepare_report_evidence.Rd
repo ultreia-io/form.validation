@@ -9,7 +9,8 @@ prepare_report_evidence(
   provenance,
   context,
   findings,
-  lookups = list()
+  lookups = list(),
+  primary_keys = list()
 )
 }
 \arguments{
@@ -25,6 +26,8 @@ Names must not conflict with evidence or report columns.}
 structured primary-key expectations without parsing the formatted CSV text.}
 
 \item{lookups}{Frozen reference lookup definitions, keyed by reference identifier.}
+
+\item{primary_keys}{Primary key field names grouped by sheet.}
 }
 \value{
 A serializable list with \code{schema_version}, \code{context_columns} and \code{parts}.

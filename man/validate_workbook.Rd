@@ -25,7 +25,7 @@ validate_workbook(
 \item{source}{Diagnostic input label; defaults to \code{path}.}
 
 \item{config}{Named list with optional \code{blank_strings} (default \code{FALSE}),
-\code{allow_extra_sheets} (default \code{TRUE}), and \code{custom} (default empty list).
+and \code{custom} (default empty list).
 \code{blank_strings = TRUE} treats \code{""} as absent; whitespace is never trimmed.
 \code{custom} carries options for callbacks. Unknown configuration keys are errors.}
 

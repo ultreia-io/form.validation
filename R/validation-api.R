@@ -62,7 +62,7 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 #'   checked reference keys across submissions.
 #' @param source One diagnostic label identifying the input file or submission.
 #' @param config Named list with optional `blank_strings` (default `FALSE`),
-#'   `allow_extra_sheets` (default `TRUE`), and `custom` (default empty list).
+#'   and `custom` (default empty list).
 #'   `blank_strings = TRUE` treats `""` as absent; whitespace is never trimmed.
 #'   `custom` carries options for callbacks. Unknown configuration keys are errors.
 #' @param prepare_data Optional function taking `data` and returning prepared grids.
@@ -90,7 +90,7 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 #'     \item{metadata}{Caller metadata from the plan, or `NULL` when absent.}
 #'   }
 #' @details Every declared sheet is mandatory. Its absence is a validation error,
-#'   while extra sheets are ignored by default. Empty tables have no records to
+#'   while extra sheets are ignored. Empty tables have no records to
 #'   check. No minimum record count or preamble extent is inferred from `start_row`.
 #'   Fixed-cell worksheets are checked at their declared field addresses. Cells
 #'   outside the supplied grid are treated as empty.
@@ -107,16 +107,14 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 #' other checks continue, including business callbacks. Warning and
 #' info findings do not make `valid` false, but incomplete execution never passes.
 #' After structure passes, generated table rules report the loaded row count from
-#' `start_row` as an info finding. Blank rows between populated rows produce
-#' warnings with physical row coordinates. Leading and trailing blank rows
-#' produce no row warning. These observations run before value preparation.
+#' `start_row` as an info finding even if value preparation fails.
 #' @section Errors:
 #' Invalid API arguments raise errors before execution. Rule errors, warnings,
 #' malformed callback results, and missing prerequisites are returned in execution
 #' records rather than being confused with submitted-data validation failures.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)
@@ -171,8 +169,16 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
   form.model::require_unique_named_list(references, "references")
   form.model::require_nonempty_string(source, "source")
   config <- normalize_validation_options(config)
-  context <- list(model = plan$model, sheets = form.model::get_form_sheets(plan$model),
-                  fields = form.model::get_form_fields(plan$model), data = data,
+  sheets <- plan$sheets
+  fields <- plan$fields
+  for (rule in plan$rules) {
+    if (identical(rule$kind, "type")) fields[[rule$field]]$type <- rule$value
+    if (identical(rule$kind, "pattern")) fields[[rule$field]]$pattern <- rule$value
+  }
+  positions <- Filter(function(rule) identical(rule$kind, "position"), plan$rules)
+  ranked <- vapply(positions, `[[`, character(1), "sheet")[order(vapply(positions, `[[`, numeric(1), "value"))]
+  context <- list(expected_order = ranked[ranked %in% names(data)], actual_order = names(data)[names(data) %in% ranked],
+                  model = plan$model, sheets = sheets, fields = fields, data = data,
                   references = references, config = config,
                   cache = new.env(parent = emptyenv()))
   # Expose cached field data to a callback
@@ -195,18 +201,17 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
     }
     structural <- vapply(rules, function(rule) rule$stage == "structure", logical(1))
     rules <- append(rules, list(list(id = "data/prepare", kind = "prepare",
-      stage = "fields", severity = "error")), after = max(c(which(structural), which(vapply(rules, function(rule)
-        rule$kind %in% c("row_count", "empty_rows"), logical(1))), 0L)))
+      stage = "fields", severity = "error")), after = max(c(which(structural), 0L)))
   }
   for (rule in rules) {
-    gated <- !identical(rule$stage, "structure") && (!structure_passed || preparation_failed)
-    absent <- !identical(rule$kind, "custom") && !is.null(rule$sheet) &&
-      rule$kind != "presence" && !rule$sheet %in% names(data)
+    gated <- !identical(rule$stage, "structure") && (!structure_passed || (preparation_failed && !identical(rule$kind, "row_count")))
+    absent <- !rule$kind %in% c("custom", "present") && !is.null(rule$sheet) &&
+      !rule$sheet %in% names(data)
     outcome <- if (gated) {
       list(status = "skipped", message = if (preparation_failed) "Data preparation failed" else
         "Structure validation did not pass", findings = NULL)
     } else if (absent) {
-      list(status = "skipped", message = "Sheet is absent; see its presence check", findings = NULL)
+      list(status = "skipped", message = "Sheet is absent", findings = NULL)
     } else {
       tryCatch(withCallingHandlers({
         found <- if (identical(rule$kind, "prepare")) {
@@ -382,7 +387,7 @@ signal_validation_incomplete <- function(message, sheet = NULL, field = NULL) {
 #' @return `x`, invisibly. Writes the status and finding/execution counts.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)

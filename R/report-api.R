@@ -26,7 +26,7 @@
 #'   text in the Warning findings card. Other metadata is retained without interpretation.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)
@@ -107,7 +107,8 @@ prepare_validation_report_data <- function(result, model, reference_provenance =
     c("severity", "stage", "sheet", "field", "rule_id", "status", "message"), drop = FALSE]
   execution$stage <- report_stage_labels(execution$stage)
   evidence <- prepare_report_evidence(tables, reference_provenance, context, result$findings,
-    if (is.null(result$reference_lookups)) reference_evidence_definitions(model) else result$reference_lookups)
+    if (is.null(result$reference_lookups)) reference_evidence_definitions(model) else result$reference_lookups,
+    primary_keys = lapply(sheets, `[[`, "primary_key"))
   structure(list(tables = tables, evidence = evidence, summary = tables$summary, structure_passed = result$structure_passed,
                  sheets = Filter(Negate(is.null), sections), execution = execution,
                  generated_at = tables$summary$generated_at, metadata = result$metadata),
@@ -151,7 +152,7 @@ prepare_validation_report_data <- function(result, model, reference_provenance =
 #'   errors are raised; the two-file write is not transactional.
 #' @examples
 #' # Load the requested form model.
-#' form_model_definition <- form.model::read_form_model("examples/survey/form.yaml", "form.model")
+#' form_model_definition <- form.model::read_form_model("examples/survey/form-model.yaml", "form.model")
 #' # Read the named reference lookup settings.
 #' catalogue_path <- system.file("examples/survey/catalogues/target",
 #'   package = "form.model", mustWork = TRUE)

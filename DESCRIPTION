@@ -1,6 +1,6 @@
 Package: form.validation
 Title: Validate Submitted Data Against Neutral Form Models
-Version: 0.10.0
+Version: 0.10.1
 Authors@R:
     person("Tony", "Chemit", role = c("aut", "cre", "cph"),
            email = "dev@tchemit.fr",
@@ -21,7 +21,7 @@ Imports: cellranger, digest, jsonlite, form.model (>= 0.10.0), parallel, readxl,
     tools, yaml (>= 2.3.10)
 Suggests: knitr, openxlsx,
     rmarkdown, servr, testthat (>= 3.2.0), withr
-Remotes: ultreia-io/form.model@0.10.0
+Remotes: ultreia-io/form.model@0.11.0
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3

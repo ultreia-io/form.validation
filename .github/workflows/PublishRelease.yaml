@@ -5,6 +5,12 @@ on:
   pull_request:
     branches: [main]
     types: [closed]
+  workflow_dispatch:
+    inputs:
+      release_pr:
+        description: Number of the merged release pull request to publish
+        required: true
+        type: number
 
 permissions:
   contents: read
@@ -16,21 +22,37 @@ concurrency:
 jobs:
   publish:
     if: >-
-      github.event.pull_request.merged == true &&
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'release/')
+      startsWith(github.event.pull_request.head.ref, 'release/'))
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      pull-requests: read
       contents: write
     outputs:
-      commit: ${{ github.event.pull_request.merge_commit_sha }}
+      commit: ${{ steps.release_pr.outputs.merge_commit }}
       tag: ${{ steps.candidate.outputs.tag }}
     steps:
+      - name: Identify the merged release pull request
+        id: release_pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.release_pr }}
+        run: |
+          gh api "repos/$GH_REPO/pulls/$PR_NUMBER" | jq -er --arg repo "$GH_REPO" '
+            select(.merged and .base.ref == "main" and .head.repo.full_name == $repo
+                   and (.head.ref | test("^release/[0-9]+[.][0-9]+[.][0-9]+$"))) |
+            "merge_commit=\(.merge_commit_sha)\nhead=\(.head.sha)\nbranch=\(.head.ref)"
+          ' >> "$GITHUB_OUTPUT"
+
       - name: Check out merged release
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ steps.release_pr.outputs.merge_commit }}
 
       - name: Find the successful Start Release run
         id: candidate
@@ -38,8 +60,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_HEAD: ${{ github.event.pull_request.head.sha }}
-          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          RELEASE_HEAD: ${{ steps.release_pr.outputs.head }}
+          RELEASE_BRANCH: ${{ steps.release_pr.outputs.branch }}
         run: |
           tag=${RELEASE_BRANCH#release/}
           package=$(awk '$1 == "Package:" { print $2; exit }' DESCRIPTION)
@@ -53,8 +75,8 @@ jobs:
           # A maintainer can merge just before the PR creation job records its success.
           for _ in {1..6}; do
             run_id=$(gh api --method GET "repos/$GH_REPO/actions/workflows/StartRelease.yaml/runs" \
-              -f branch=develop -f event=workflow_dispatch -f head_sha="$RELEASE_HEAD" -f status=success \
-              -F per_page=1 --jq '.workflow_runs[0].id // empty')
+              -f branch=develop -f event=workflow_dispatch -f head_sha="$RELEASE_HEAD" \
+              -F per_page=100 --jq 'first(.workflow_runs[] | select(.conclusion == "success") | .id) // empty')
             if [[ -n "$run_id" ]]; then break; fi
             sleep 5
           done
@@ -89,7 +111,7 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: ${{ github.repository }}
-          override_commit: ${{ github.event.pull_request.merge_commit_sha }}
+          override_commit: ${{ steps.release_pr.outputs.merge_commit }}
           override_branch: main
           files: build/coverage.xml
           plugins: noop
@@ -100,7 +122,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.candidate.outputs.tag }}
-          target_commitish: ${{ github.event.pull_request.merge_commit_sha }}
+          target_commitish: ${{ steps.release_pr.outputs.merge_commit }}
           files: |
             build/${{ steps.candidate.outputs.archive }}
             build/SHA256SUMS

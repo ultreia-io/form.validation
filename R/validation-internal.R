@@ -263,13 +263,13 @@ get_validation_lookup_index <- function(id, context, ignore_case = TRUE) {
 #' @keywords internal
 prepare_lookup_index_from_snapshot <- function(id, snapshot, ignore_case = TRUE, matching = "exact") {
   if (is.null(snapshot)) signal_validation_incomplete(paste("Missing reference snapshot:", id))
-  if (inherits(snapshot, c("lookup_index", "reference_index"))) {
+  if (inherits(snapshot, "lookup_index")) {
     if (identical(snapshot$matching, matching) &&
         identical(snapshot$ignore_case, ignore_case)) return(snapshot)
     return(form.model::build_lookup_index(snapshot$data, snapshot$column,
       matching = matching, ignore_case = ignore_case))
   }
-  if (!is.list(snapshot) || is.null(names(snapshot)) || anyDuplicated(names(snapshot)) ||
+  if (is.object(snapshot) || !is.list(snapshot) || is.null(names(snapshot)) || anyDuplicated(names(snapshot)) ||
       any(!names(snapshot) %in% c("values", "version")) || !"values" %in% names(snapshot)) {
     stop("Reference ", id, " must be a prepared reference index or contain values and optional version", call. = FALSE)
   }

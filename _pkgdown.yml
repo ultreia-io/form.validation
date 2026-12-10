@@ -25,7 +25,6 @@ articles:
       - downstream-packages
   - title: Docs
     contents:
-      - validation-specification
       - validation-reports
 
 home:
@@ -52,7 +51,7 @@ navbar:
         - text: Terminology
           href: terminology.html
         - text: Validation specification
-          href: articles/validation-specification.html
+          href: validation-specification.html
         - text: Validation reports
           href: articles/validation-reports.html
     guides:
@@ -90,3 +89,6 @@ footer:
     company: "[ultreia.io](https://ultreia.io/)"
     copyright: "· © 2026"
     license: "· [License: LGPL-2.1](https://ultreia-io.github.io/form.validation/LICENSE)"
+
+redirects:
+  - [articles/validation-specification.html, validation-specification.html]

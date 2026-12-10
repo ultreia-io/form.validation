@@ -1,13 +1,11 @@
----
-title: "Validation specification"
-output: rmarkdown::html_vignette
-vignette: >
-  %\VignetteIndexEntry{Validation specification}
-  %\VignetteEngine{knitr::rmarkdown}
-  %\VignetteEncoding{UTF-8}
----
+# Validation specification
 
 The validation files describe which checks to run against a form model and in what order. The form model supplies the declarations used to generate checks. Custom checks are supplied as R callbacks.
+
+Validation currently runs rules in two stages, in this order:
+
+1. **`structure`** checks the layout of the input, including which sheets are present, their order and their dimensions.
+2. **`fields`** checks the data in those sheets, including individual field values, keys and relationships between rows.
 
 ## 1 Schema validation {#schema-validation}
 
@@ -108,7 +106,49 @@ The generated YAML records the rule IDs, order, values, severities and case sett
 >
 > A scalar or sequence directly under a rule ID is shorthand for its `value`. Use a mapping to write `value` alongside other properties.
 
-### 6.1 Field checks {#generated-field-checks}
+### 6.1 From model declarations to validation rules {#from-model-declarations-to-validation-rules}
+
+Start with a declaration in the left column to find its rule ID in the generated YAML. In the IDs below, `S` stands for the sheet name and `F` for the field name.
+
+Table: Sheet structure — generated under `stages.structure`
+
+| Model declaration | Generated rule ID | What it checks |
+| --- | --- | --- |
+| An entry under `sheets` | `sheet/S/present` | The declared sheet exists. |
+| Order of entries under `sheets` | `sheet/S/position` | The sheet appears in the declared order relative to other present, declared sheets. |
+| `layout.kind: cells` and field locations | `sheet/S/minimum_row_count` | The sheet reaches the largest declared row. |
+| `layout.kind: cells` and field locations | `sheet/S/minimum_column_count` | The sheet reaches the largest declared column. |
+| `layout.kind: table` and the entries under `fields` | `sheet/S/column_count` | The column count equals the number of declared fields. |
+
+For table sheets, `layout.start_row` locates the first data row. The generator also emits [`sheet/S/row_count`](#table-observations) under `stages.fields`. This informational rule reports how many rows were loaded. It requires no expected count in the model.
+
+Table: Table keys and row constraints — generated under `stages.fields`
+
+| Model declaration | Generated rule ID | What it checks |
+| --- | --- | --- |
+| `primary_key: [station, observation_id]` | `field/S.station/mandatory`, `field/S.observation_id/mandatory` | Each component has a value. A component also marked `mandatory: true` gets this check only once. |
+| Same `primary_key` | `sheet/S/primary_key_unique` | Complete, correctly typed keys are unique across rows. |
+| `parent_key` | `sheet/S/parent_key` | A complete, correctly typed child key matches a parent primary key. Omitting `fields` uses the parent’s key field names. |
+| `unique_key` | `sheet/S/unique_key` | Complete, correctly typed combinations are unique. Rows with a missing component are allowed. |
+| `at_least_one.fields` | `sheet/S/at_least_one` | Each populated row supplies at least one listed field. The declaration can set the finding’s severity. |
+
+Table: Field types and constraints — generated under `stages.fields`
+
+| Model declaration | Generated rule ID | What it checks |
+| --- | --- | --- |
+| `type` | `field/S.F/type` | A supplied value conforms to the field’s declared type. |
+| `mandatory: true` | `field/S.F/mandatory` | The field has a value. |
+| `required_field` | `field/S.F/required_field` | The field has a value when the named field is filled. |
+| `unique: true` | `field/S.F/unique` | Supplied values are distinct across table rows. |
+| `enum` | `field/S.F/enum` | The value belongs to the allowed list. The rule carries the effective case setting for text. |
+| `reference` | `field/S.F/reference` | The value matches a catalogue record using the resolved lookup’s matching and case settings. The binding supplies the severity. |
+| `minimum` | `field/S.F/minimum` | The value is greater than or equal to the lower bound. |
+| `maximum` | `field/S.F/maximum` | The value is less than or equal to the upper bound. |
+| `maximum_field` | `field/S.F/maximum_field` | The value is less than or equal to the named field’s value in the same record. |
+| `pattern` | `field/S.F/pattern` | The text matches the regular expression. |
+| `sequence` | `field/S.F/sequence` | Numbering starts at `start` and advances by one in sheet order within each `group_by` combination. |
+
+### 6.2 Field checks {#generated-field-checks}
 
 Field rule IDs follow `field/<sheet>.<field>/<check>`. The check names follow the model declarations for `type`, `mandatory`, `required_field`, `enum`, `minimum`, `maximum`, `maximum_field`, `pattern`, `unique`, `sequence` and `reference`.
 
@@ -123,7 +163,7 @@ fields:
   field/Observations.unit/enum: [cm, m]
 ```
 
-### 6.2 Primary and parent keys {#primary-keys}
+### 6.3 Primary and parent keys {#primary-keys}
 
 A primary key generates a mandatory check for each field in the key and a sheet-level uniqueness check. Each missing component produces one field finding. Uniqueness reports every row sharing a complete, correctly typed key. Type checks report incorrectly typed components separately.
 
@@ -142,7 +182,7 @@ fields:
       fields: [station, observation_id]
 ```
 
-### 6.3 Unique keys and row completeness {#optional-composite-keys-and-row-completeness}
+### 6.4 Unique keys and row completeness {#optional-composite-keys-and-row-completeness}
 
 A unique key checks complete, correctly typed combinations and reports every occurrence of a duplicate. A sheet can declare both primary and unique keys. Each is checked independently, and parent relationships use the primary key.
 
@@ -158,7 +198,7 @@ fields:
     severity: warning
 ```
 
-### 6.4 Consecutive numbering (`sequence`) {#sequences}
+### 6.5 Consecutive numbering (`sequence`) {#sequences}
 
 A sequence check follows sheet order within each group, including when groups are interleaved. Findings give the expected number and cell location. Leading zeros in text identifiers are preserved.
 
@@ -172,7 +212,7 @@ fields:
       group_by: [station, observation_id]
 ```
 
-### 6.5 Generated table observations {#table-observations}
+### 6.6 Generated table observations {#table-observations}
 
 Each table sheet gets a `row_count` observation. It reports the number of loaded data rows, including blank rows, as information.
 
@@ -275,4 +315,4 @@ Validation plans and prepared lookups can be reused across submissions with the 
 
 ## 10 What’s next? {#read-next}
 
-Follow [Authoring validation rules](rules-authoring.html) to generate the rules and register a custom callback. See the [function reference](https://ultreia-io.github.io/form.validation/reference/index.html) for the R API.
+Follow [Authoring validation rules](https://ultreia-io.github.io/form.validation/articles/rules-authoring.html) to generate the rules and register a custom callback. See the [function reference](https://ultreia-io.github.io/form.validation/reference/index.html) for the R API.

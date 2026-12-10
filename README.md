@@ -58,7 +58,7 @@ Follow the [Getting started guide](https://ultreia-io.github.io/form.validation/
 ## Guides
 
 - [Authoring validation rules](https://ultreia-io.github.io/form.validation/articles/rules-authoring.html)
-- [Validation specification](https://ultreia-io.github.io/form.validation/articles/validation-specification.html)
+- [Validation specification](https://ultreia-io.github.io/form.validation/validation-specification.html)
 - [Downstream package integration](https://ultreia-io.github.io/form.validation/articles/downstream-packages.html)
 - [Validation reports](https://ultreia-io.github.io/form.validation/articles/validation-reports.html)
 - [API reference](https://ultreia-io.github.io/form.validation/reference/index.html)

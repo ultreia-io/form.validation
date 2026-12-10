@@ -23,10 +23,10 @@ Column names and row names have no validation meaning. Use list columns or
 list matrices when a column contains mixed types; no implicit coercion is performed.}
 
 \item{references}{Named list of prepared indexes from
-\code{form.model::prepare_form_catalogue_lookups()}, or lists containing \code{values}
+\code{\link[form.model:prepare_form_catalogues]{form.model::prepare_form_catalogues()}}, optionally restored with \code{\link[=readRDS]{readRDS()}}, or lists containing \code{values}
 (string codes) and an optional \code{version} label. Catalogue-owned aliases
 are applied automatically by prepared indexes; submitted values are not rewritten.
-Missing snapshots make affected rules incomplete; malformed snapshot values
+Missing lookups make affected rules incomplete; malformed catalogue values
 make them fail execution. Use \code{\link[=prepare_validation_lookups]{prepare_validation_lookups()}} to reuse
 checked reference keys across submissions.}
 

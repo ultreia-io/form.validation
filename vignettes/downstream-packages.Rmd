@@ -47,7 +47,11 @@ reference_preparation <- form.model::prepare_form_catalogue_lookups(
   form_model_definition, catalogue_configuration)
 ```
 
-Preparation retains catalogue file paths and checksums for evidence reports.
+Save the prepared catalogues once for the forms that use these lookups.
+
+```r
+form.model::write_catalogues(reference_preparation$references, "survey-catalogues.rds")
+```
 
 ## 3. Load the validation plan
 
@@ -65,12 +69,18 @@ You can reuse this plan for submissions using the same form and rules.
 
 ## 4. Validate a submission
 
+Read the prepared records for this run.
+
+```r
+survey_catalogues <- readRDS("survey-catalogues.rds")
+```
+
 ```r
 # Read the submitted form while preserving Excel cell positions.
 submission_data <- form.validation::read_workbook_cells("submission.xlsx")
 # Execute validation using the prepared rules and reference values.
 validation_result <- form.validation::validate_data(
-  validation_plan, submission_data, reference_preparation$references, source = "submission.xlsx"
+  validation_plan, submission_data, survey_catalogues, source = "submission.xlsx"
 )
 ```
 

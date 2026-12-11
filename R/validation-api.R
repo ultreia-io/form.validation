@@ -44,8 +44,9 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 
 #' Execute a validation plan against supplied worksheet data
 #'
-#' Run structural checks first. Field and business checks run only when the
-#' complete structure stage passes. No workbook readers, network lookups, or
+#' Run the structure stage first. The content stage runs once the complete
+#' structure stage passes. Both stages can include generated and business rules.
+#' No workbook readers, network lookups, or
 #' report rendering are invoked. Data, references, and configuration are caller-owned.
 #' @param plan A plan from [`create_validation_plan()`][form.validation::create_validation_plan] or [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets].
 #'   Optional caller-owned `plan$metadata` is retained in the result unchanged.

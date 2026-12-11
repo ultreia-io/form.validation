@@ -19,7 +19,20 @@ worksheet data, options and cache supply its presence mask.}
 Findings at empty cells whose companion field contains a value.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/required_field} in the \code{fields}
-stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/required_field} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Observations/unit/required_field: "length"
+}\if{html}{\out{</div>}}
+
+A row with a supplied length and an empty unit receives a finding in the unit
+column.
+}
+
 \keyword{internal}

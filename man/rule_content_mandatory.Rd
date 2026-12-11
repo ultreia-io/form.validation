@@ -12,12 +12,25 @@ values and \code{cells} supplies physical coordinates.}
 
 \item{context}{Unused.}
 
-\item{parameters}{Unused. The generated declaration sets \code{value} to \code{TRUE}.}
+\item{parameters}{Unused. This rule takes no value.}
 }
 \value{
 Findings at empty required cells.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/mandatory} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/mandatory} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Metadata/submission/mandatory: \{\}
+}\if{html}{\out{</div>}}
+
+An empty submission identifier receives a finding at its Excel cell.
+}
+
 \keyword{internal}

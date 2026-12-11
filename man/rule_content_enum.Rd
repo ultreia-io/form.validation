@@ -19,6 +19,19 @@ comparison values, eligible positions and physical coordinates.}
 Findings at eligible cells whose values are outside the enumeration.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/enum} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/enum} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Observations/quality/enum: [1, 2, 3]
+}\if{html}{\out{</div>}}
+
+Quality code \code{2} passes. Quality code \code{4} produces a finding.
+}
+
 \keyword{internal}

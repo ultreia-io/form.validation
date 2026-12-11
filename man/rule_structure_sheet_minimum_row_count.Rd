@@ -17,6 +17,20 @@ rule_structure_sheet_minimum_row_count(inputs, context, parameters)
 A finding if the grid has too few rows, or \code{NULL}.
 }
 \description{
-Generated rule ID \verb{<sheet>/sheet_minimum_row_count} in the \code{structure} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/sheet_minimum_row_count} in the \code{structure} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  structure:
+    Metadata/sheet_minimum_row_count: 5
+}\if{html}{\out{</div>}}
+
+A Metadata grid with four rows receives a finding. A grid with five or more
+rows meets the minimum.
+}
+
 \keyword{internal}

@@ -2,8 +2,7 @@
 % Please edit documentation in R/rules-content.R
 \name{rule_content_type_longitude}
 \alias{rule_content_type_longitude}
-\title{Check that each supplied value is a finite number between -180 and 180
-decimal degrees, inclusive.}
+\title{Check that a field value is a longitude}
 \usage{
 rule_content_type_longitude(inputs, context, parameters)
 }
@@ -13,12 +12,32 @@ values, their physical coordinates and the mask of filled cells.}
 
 \item{context}{Unused.}
 
-\item{parameters}{Unused. The generated declaration sets \code{value} to \code{TRUE}.}
+\item{parameters}{Unused. This rule takes no value.}
 }
 \value{
 Findings for supplied values that fail the type check.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/type_longitude}.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Each supplied value must be a finite number from -180 to 180, inclusive.
+Coordinates use signed decimal degrees in WGS 84 (EPSG:4326).
+Positive values indicate east and negative values indicate west.
+
+Four decimal places are recommended for reporting. The rule accepts any
+decimal precision and checks the numeric value and its range.
+
+Generated rule ID \verb{<sheet_name>/<field_name>/type_longitude}.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Observations/longitude/type_longitude: \{\}
+}\if{html}{\out{</div>}}
+
+\code{55.5} passes. \code{181} produces a type finding.
+}
+
 \keyword{internal}

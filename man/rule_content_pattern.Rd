@@ -18,10 +18,23 @@ positions, original values and physical coordinates.}
 Findings at eligible cells whose values fail to match.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/pattern} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/pattern} in the \code{content} stage.
 }
 \details{
 For datetimes, the pattern uses the original text or a UTC
 representation of a typed timestamp.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Metadata/submission/pattern: "^[0-9]\{3\}$"
+}\if{html}{\out{</div>}}
+
+\code{"007"} passes. \code{"7A0"} produces a finding.
+}
+
 \keyword{internal}

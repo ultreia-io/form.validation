@@ -36,7 +36,7 @@ generated_rule_requires_value <- function(control) {
   !control %in% c("sheet_present", "row_count", "mandatory", "unique", names(validation_type_checks))
 }
 
-#' Describe generated field rules for serialization
+#' Describe generated rules for serialization
 #' @param plan Generated validation plan.
 #' @param stage Stage to serialize.
 #' @return Ordered mapping from rule IDs to values and non-default options.
@@ -362,8 +362,8 @@ rules_equal <- function(x, y) {
 }
 
 #' Parse the scope, target and control of a YAML rule
-#' @param id Rule ID of the form `<sheet>/<control>` or
-#'   `<sheet>/<field>/<control>`.
+#' @param id Rule ID of the form `<sheet_name>/<control>` or
+#'   `<sheet_name>/<field_name>/<control>`.
 #' @return A list containing the scope, sheet, target ID and control.
 #' @keywords internal
 parse_validation_rule_id <- function(id) {

@@ -19,6 +19,21 @@ executor uses the ranks to prepare the expected order.}
 A finding with the actual and expected relative positions, or \code{NULL}.
 }
 \description{
-Generated rule ID \verb{<sheet>/sheet_position} in the \code{structure} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/sheet_position} in the \code{structure} stage.
+The first segment is the name of the worksheet being checked.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  structure:
+    Observations/sheet_position: 2
+}\if{html}{\out{</div>}}
+
+When all declared sheets are present, Observations comes second. The check
+compares the order of declared sheets that are present.
+}
+
 \keyword{internal}

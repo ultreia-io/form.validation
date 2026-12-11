@@ -1,12 +1,24 @@
 #' Report the number of data rows
 #'
-#' Generated rule ID `<sheet>/row_count` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/row_count` in the `content` stage.
 #'
 #' @param inputs `sheet` names the table worksheet.
 #' @param context `data` supplies its worksheet grid. `sheets` supplies the
 #'   layout and its first data row.
 #' @param parameters Unused.
 #' @return An informational finding with the row count after the preamble.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/row_count:
+#'       severity: info
+#' ```
+#'
+#' If the first data row is 6 and the grid ends at row 8, the rule records three
+#' data rows as an informational finding.
 #' @keywords internal
 rule_content_row_count <- function(inputs, context, parameters) {
   grid <- context$data[[inputs$sheet]]
@@ -18,7 +30,9 @@ rule_content_row_count <- function(inputs, context, parameters) {
 
 #' Check primary-key uniqueness
 #'
-#' Generated rule ID `<sheet>/primary_key_unique` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/primary_key_unique` in the `content` stage.
 #'
 #' @param inputs `sheet` names the table and `key_fields` gives its ordered
 #'   field definitions. `kind` identifies the primary-key check.
@@ -27,6 +41,15 @@ rule_content_row_count <- function(inputs, context, parameters) {
 #' @param parameters `value` lists the primary-key field names in key order.
 #' @return A finding for every row with a duplicate complete, correctly typed
 #'   key.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/primary_key_unique: ["station", "observation_id"]
+#' ```
+#'
+#' If two rows share station `"001"` and observation ID `"OBS-001"`, the rule
+#' reports both rows.
 #' @keywords internal
 rule_content_primary_key_unique <- function(inputs, context, parameters) {
   run_primary_key(c(inputs, parameters), context)
@@ -34,7 +57,9 @@ rule_content_primary_key_unique <- function(inputs, context, parameters) {
 
 #' Check unique-key uniqueness
 #'
-#' Generated rule ID `<sheet>/unique_key` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/unique_key` in the `content` stage.
 #'
 #' @param inputs `sheet` names the table and `key_fields` gives its ordered
 #'   field definitions. `kind` identifies the unique-key check.
@@ -43,6 +68,15 @@ rule_content_primary_key_unique <- function(inputs, context, parameters) {
 #' @param parameters `value` lists the unique-key field names in key order.
 #' @return A finding for every row with a duplicate complete, correctly typed
 #'   key.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Notes/unique_key: ["station", "observation_id", "category"]
+#' ```
+#'
+#' Two rows with the same station, observation ID and category produce two
+#' findings. Rows with a missing category do not participate in this comparison.
 #' @keywords internal
 rule_content_unique_key <- function(inputs, context, parameters) {
   run_primary_key(c(inputs, parameters), context)
@@ -50,7 +84,9 @@ rule_content_unique_key <- function(inputs, context, parameters) {
 
 #' Check that each child key exists in its parent sheet
 #'
-#' Generated rule ID `<sheet>/parent_key` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/parent_key` in the `content` stage.
 #'
 #' @param inputs `sheet` names the child table and `key_fields` gives its
 #'   ordered key field definitions.
@@ -60,6 +96,18 @@ rule_content_unique_key <- function(inputs, context, parameters) {
 #'   lists the child field names in key order.
 #' @return Findings for complete, correctly typed child keys absent from the
 #'   parent.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Samples/parent_key:
+#'       value:
+#'         sheet: Observations
+#'         fields: [station, observation_id]
+#' ```
+#'
+#' A sample with a complete station and observation ID receives a finding if
+#' that pair is absent from the Observations primary key.
 #' @keywords internal
 rule_content_parent_key <- function(inputs, context, parameters) {
   run_parent_key(c(inputs, parameters), context)
@@ -67,7 +115,9 @@ rule_content_parent_key <- function(inputs, context, parameters) {
 
 #' Check that populated rows supply a selected value
 #'
-#' Generated rule ID `<sheet>/at_least_one` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/at_least_one` in the `content` stage.
 #'
 #' @param inputs `sheet` names the table and `key_fields` gives the field
 #'   definitions to check.
@@ -75,6 +125,17 @@ rule_content_parent_key <- function(inputs, context, parameters) {
 #'   The worksheet data, options and cache supply their prepared values.
 #' @param parameters `value` lists the selected field names.
 #' @return One finding per populated row where all selected fields are empty.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Notes/at_least_one:
+#'       value: [category, count, confirmed]
+#'       severity: warning
+#' ```
+#'
+#' A populated note with no category, count or confirmation receives a warning.
+#' A count of zero satisfies the check.
 #' @keywords internal
 rule_content_at_least_one <- function(inputs, context, parameters) {
   run_at_least_one(c(inputs, parameters), context)
@@ -82,7 +143,9 @@ rule_content_at_least_one <- function(inputs, context, parameters) {
 
 #' Check consecutive numbering within each group
 #'
-#' Generated rule ID `<sheet>/<field>/sequence` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/sequence` in the `content` stage.
 #'
 #' @param inputs `field` describes the integer or text sequence field, including
 #'   its pattern when declared.
@@ -91,6 +154,18 @@ rule_content_at_least_one <- function(inputs, context, parameters) {
 #' @param parameters `value$start` is the initial number and `value$group_by`
 #'   lists the grouping fields on the same sheet.
 #' @return Findings at eligible cells with an unexpected sequence number.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Samples/sample_no/sequence:
+#'       value:
+#'         start: 1
+#'         group_by: [station, observation_id]
+#' ```
+#'
+#' Within one station and observation, sample numbers 1 and 3 produce a finding
+#' on the second row because it should contain 2.
 #' @keywords internal
 rule_content_sequence <- function(inputs, context, parameters) {
   run_sequence(list(value = parameters$value), inputs$field, context)
@@ -105,13 +180,23 @@ field_rule_findings <- function(inputs, bad, message, expected) {
 
 #' Check that required cells contain a value
 #'
-#' Generated rule ID `<sheet>/<field>/mandatory` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/mandatory` in the `content` stage.
 #'
 #' @param inputs `field` identifies the field. `cells$filled` marks supplied
 #'   values and `cells` supplies physical coordinates.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings at empty required cells.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Metadata/submission/mandatory: {}
+#' ```
+#'
+#' An empty submission identifier receives a finding at its Excel cell.
 #' @keywords internal
 rule_content_mandatory <- function(inputs, context, parameters) {
   cells <- inputs$cells
@@ -130,12 +215,22 @@ type_rule_findings <- function(inputs, check, expected, message = paste("Expecte
 
 #' Check that each supplied value is a text scalar.
 #'
-#' Generated rule ID `<sheet>/<field>/type_string`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_string`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Metadata/submission/type_string: {}
+#' ```
+#'
+#' Text `"001"` passes. The numeric value `1` produces a type finding.
 #' @keywords internal
 rule_content_type_string <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_string, "string")
@@ -143,12 +238,22 @@ rule_content_type_string <- function(inputs, context, parameters) {
 
 #' Check that each supplied value is an email address.
 #'
-#' Generated rule ID `<sheet>/<field>/type_email`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_email`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Metadata/contact_email/type_email: {}
+#' ```
+#'
+#' `"alice@example.org"` passes. `"alice"` produces a type finding.
 #' @keywords internal
 rule_content_type_email <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_email, "email")
@@ -156,12 +261,22 @@ rule_content_type_email <- function(inputs, context, parameters) {
 
 #' Check that each supplied value is a finite number with no fractional part.
 #'
-#' Generated rule ID `<sheet>/<field>/type_integer`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_integer`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/count/type_integer: {}
+#' ```
+#'
+#' `2` passes. `2.5` produces a type finding.
 #' @keywords internal
 rule_content_type_integer <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_integer, "integer")
@@ -169,41 +284,84 @@ rule_content_type_integer <- function(inputs, context, parameters) {
 
 #' Check that each supplied value is a finite number.
 #'
-#' Generated rule ID `<sheet>/<field>/type_number`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_number`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/length/type_number: {}
+#' ```
+#'
+#' `12.5` passes. The text `"12.5"` produces a type finding if supplied directly
+#' to the rule.
 #' @keywords internal
 rule_content_type_number <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_number, "number")
 }
 
-#' Check that each supplied value is a finite number between -90 and 90 decimal
-#' degrees, inclusive.
+#' Check that a field value is a latitude
 #'
-#' Generated rule ID `<sheet>/<field>/type_latitude`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Each supplied value must be a finite number from -90 to 90, inclusive.
+#' Coordinates use signed decimal degrees in WGS 84 (EPSG:4326).
+#' Positive values indicate north and negative values indicate south.
+#'
+#' Four decimal places are recommended for reporting. The rule accepts any
+#' decimal precision and checks the numeric value and its range.
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_latitude`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/latitude/type_latitude: {}
+#' ```
+#'
+#' `-20.5` passes. `91` produces a type finding.
 #' @keywords internal
 rule_content_type_latitude <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_latitude, "latitude",
     "Expected latitude: a finite number between -90 and 90 decimal degrees (inclusive)")
 }
 
-#' Check that each supplied value is a finite number between -180 and 180
-#' decimal degrees, inclusive.
+#' Check that a field value is a longitude
 #'
-#' Generated rule ID `<sheet>/<field>/type_longitude`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Each supplied value must be a finite number from -180 to 180, inclusive.
+#' Coordinates use signed decimal degrees in WGS 84 (EPSG:4326).
+#' Positive values indicate east and negative values indicate west.
+#'
+#' Four decimal places are recommended for reporting. The rule accepts any
+#' decimal precision and checks the numeric value and its range.
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_longitude`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/longitude/type_longitude: {}
+#' ```
+#'
+#' `55.5` passes. `181` produces a type finding.
 #' @keywords internal
 rule_content_type_longitude <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_longitude, "longitude",
@@ -212,12 +370,23 @@ rule_content_type_longitude <- function(inputs, context, parameters) {
 
 #' Check that each supplied value is a logical scalar (`TRUE` or `FALSE`).
 #'
-#' Generated rule ID `<sheet>/<field>/type_boolean`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_boolean`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/active/type_boolean: {}
+#' ```
+#'
+#' An R logical value `TRUE` passes. The text `"TRUE"` produces a type finding
+#' if supplied directly to the rule.
 #' @keywords internal
 rule_content_type_boolean <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_boolean, "boolean")
@@ -226,12 +395,22 @@ rule_content_type_boolean <- function(inputs, context, parameters) {
 #' Check that each supplied value is an ISO calendar date or a whole-day R
 #' `Date`.
 #'
-#' Generated rule ID `<sheet>/<field>/type_date`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_date`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Metadata/date/type_date: {}
+#' ```
+#'
+#' `"2026-10-02"` passes. `"2026-02-30"` produces a type finding.
 #' @keywords internal
 rule_content_type_date <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_date, "date")
@@ -240,12 +419,23 @@ rule_content_type_date <- function(inputs, context, parameters) {
 #' Check that each supplied value is an ISO UTC timestamp or a finite R
 #' `POSIXct` timestamp.
 #'
-#' Generated rule ID `<sheet>/<field>/type_datetime`.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/type_datetime`.
 #' @param inputs `field` identifies the field. `cells` supplies the original
 #'   values, their physical coordinates and the mask of filled cells.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings for supplied values that fail the type check.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/observed_at/type_datetime: {}
+#' ```
+#'
+#' `"2026-10-02T12:00:00Z"` passes. The timestamp without the trailing `Z`
+#' produces a type finding.
 #' @keywords internal
 rule_content_type_datetime <- function(inputs, context, parameters) {
   type_rule_findings(inputs, validation_type_checks$type_datetime, "datetime")
@@ -253,8 +443,9 @@ rule_content_type_datetime <- function(inputs, context, parameters) {
 
 #' Check presence when a companion field is filled
 #'
-#' Generated rule ID `<sheet>/<field>/required_field` in the `fields`
-#'   stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/required_field` in the `content` stage.
 #'
 #' @param inputs `field` identifies the field. `cells` provides its presence
 #'   mask and physical coordinates.
@@ -262,6 +453,15 @@ rule_content_type_datetime <- function(inputs, context, parameters) {
 #'   worksheet data, options and cache supply its presence mask.
 #' @param parameters `value` names the companion field on the same sheet.
 #' @return Findings at empty cells whose companion field contains a value.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/unit/required_field: "length"
+#' ```
+#'
+#' A row with a supplied length and an empty unit receives a finding in the unit
+#' column.
 #' @keywords internal
 rule_content_required_field <- function(inputs, context, parameters) {
   field <- inputs$field
@@ -276,7 +476,9 @@ rule_content_required_field <- function(inputs, context, parameters) {
 
 #' Check membership in the allowed values
 #'
-#' Generated rule ID `<sheet>/<field>/enum` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/enum` in the `content` stage.
 #'
 #' @param inputs `field` provides the field type. `cells` provides typed
 #'   comparison values, eligible positions and physical coordinates.
@@ -284,6 +486,14 @@ rule_content_required_field <- function(inputs, context, parameters) {
 #' @param parameters `value` lists the allowed values. `ignore_case` defaults to
 #'   `TRUE` for text comparisons.
 #' @return Findings at eligible cells whose values are outside the enumeration.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/quality/enum: [1, 2, 3]
+#' ```
+#'
+#' Quality code `2` passes. Quality code `4` produces a finding.
 #' @keywords internal
 rule_content_enum <- function(inputs, context, parameters) {
   cells <- inputs$cells
@@ -302,13 +512,23 @@ rule_content_enum <- function(inputs, context, parameters) {
 
 #' Check the inclusive lower bound
 #'
-#' Generated rule ID `<sheet>/<field>/minimum` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/minimum` in the `content` stage.
 #'
 #' @param inputs `field` identifies the field. `cells` supplies eligible
 #'   positions, numeric comparison values and physical coordinates.
 #' @param context Unused.
 #' @param parameters `value` is the inclusive numeric lower bound.
 #' @return Findings at eligible cells with values below the bound.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/count/minimum: 0
+#' ```
+#'
+#' A count of `0` passes. A count of `-1` produces a finding.
 #' @keywords internal
 rule_content_minimum <- function(inputs, context, parameters) {
   cells <- inputs$cells
@@ -323,13 +543,23 @@ rule_content_minimum <- function(inputs, context, parameters) {
 
 #' Check the inclusive upper bound
 #'
-#' Generated rule ID `<sheet>/<field>/maximum` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/maximum` in the `content` stage.
 #'
 #' @param inputs `field` identifies the field. `cells` supplies eligible
 #'   positions, numeric comparison values and physical coordinates.
 #' @param context Unused.
 #' @param parameters `value` is the inclusive numeric upper bound.
 #' @return Findings at eligible cells with values above the bound.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/count/maximum: 1000
+#' ```
+#'
+#' A count of `1000` passes. A count of `1001` produces a finding.
 #' @keywords internal
 rule_content_maximum <- function(inputs, context, parameters) {
   cells <- inputs$cells
@@ -344,8 +574,9 @@ rule_content_maximum <- function(inputs, context, parameters) {
 
 #' Compare a value with its companion field on the same row
 #'
-#' Generated rule ID `<sheet>/<field>/maximum_field` in the `fields`
-#'   stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/maximum_field` in the `content` stage.
 #'
 #' @param inputs `field` identifies the field. `cells` supplies eligible
 #'   positions, comparison values and physical coordinates.
@@ -355,6 +586,15 @@ rule_content_maximum <- function(inputs, context, parameters) {
 #'   upper bound.
 #' @return Findings where both values are eligible and the field exceeds its
 #'   companion.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Samples/minimum_length/maximum_field: "maximum_length"
+#' ```
+#'
+#' A row with minimum length `16` and maximum length `15` receives a finding in
+#' the minimum length column.
 #' @keywords internal
 rule_content_maximum_field <- function(inputs, context, parameters) {
   cells <- inputs$cells
@@ -373,7 +613,9 @@ rule_content_maximum_field <- function(inputs, context, parameters) {
 
 #' Check that values match the regular expression
 #'
-#' Generated rule ID `<sheet>/<field>/pattern` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/pattern` in the `content` stage.
 #'
 #' @param inputs `field` provides the field type. `cells` supplies eligible
 #'   positions, original values and physical coordinates.
@@ -382,6 +624,14 @@ rule_content_maximum_field <- function(inputs, context, parameters) {
 #' @return Findings at eligible cells whose values fail to match.
 #' @details For datetimes, the pattern uses the original text or a UTC
 #'   representation of a typed timestamp.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Metadata/submission/pattern: "^[0-9]{3}$"
+#' ```
+#'
+#' `"007"` passes. `"7A0"` produces a finding.
 #' @keywords internal
 rule_content_pattern <- function(inputs, context, parameters) {
   field <- inputs$field
@@ -404,7 +654,9 @@ rule_content_pattern <- function(inputs, context, parameters) {
 
 #' Require exactly one catalogue match
 #'
-#' Generated rule ID `<sheet>/<field>/reference` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/reference` in the `content` stage.
 #'
 #' @param inputs `field` identifies the field, `id` identifies the rule and
 #'   `cells` supplies eligible original values and physical coordinates.
@@ -414,6 +666,19 @@ rule_content_pattern <- function(inputs, context, parameters) {
 #'   selects the matching policy. `ignore_case` defaults to `TRUE`.
 #' @return Findings for zero or multiple matches. Signals incomplete validation
 #'   when a required lookup is absent.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Observations/station/reference:
+#'       value:
+#'         id: code_lists/stations/code
+#'         matching: exact
+#'       ignore_case: false
+#' ```
+#'
+#' The rule looks up the station code in the stations catalogue. A code with
+#' zero or multiple matches produces a finding.
 #' @keywords internal
 rule_content_reference <- function(inputs, context, parameters) {
   field <- inputs$field
@@ -451,13 +716,23 @@ rule_content_reference <- function(inputs, context, parameters) {
 
 #' Check uniqueness across the field's rows
 #'
-#' Generated rule ID `<sheet>/<field>/unique` in the `content` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#'
+#' Generated rule ID `<sheet_name>/<field_name>/unique` in the `content` stage.
 #'
 #' @param inputs `field` identifies the field. `cells` supplies eligible
 #'   comparison values and physical coordinates.
 #' @param context Unused.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return Findings at eligible cells that repeat an earlier value.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   content:
+#'     Equipment/serial/unique: {}
+#' ```
+#'
+#' If two rows use serial `"EQ-001"`, the later occurrence receives a finding.
 #' @keywords internal
 rule_content_unique <- function(inputs, context, parameters) {
   cells <- inputs$cells

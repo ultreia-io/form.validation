@@ -12,12 +12,25 @@ comparison values and physical coordinates.}
 
 \item{context}{Unused.}
 
-\item{parameters}{Unused. The generated declaration sets \code{value} to \code{TRUE}.}
+\item{parameters}{Unused. This rule takes no value.}
 }
 \value{
 Findings at eligible cells that repeat an earlier value.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/unique} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/unique} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Equipment/serial/unique: \{\}
+}\if{html}{\out{</div>}}
+
+If two rows use serial \code{"EQ-001"}, the later occurrence receives a finding.
+}
+
 \keyword{internal}

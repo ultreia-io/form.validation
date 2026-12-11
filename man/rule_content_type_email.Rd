@@ -12,12 +12,25 @@ values, their physical coordinates and the mask of filled cells.}
 
 \item{context}{Unused.}
 
-\item{parameters}{Unused. The generated declaration sets \code{value} to \code{TRUE}.}
+\item{parameters}{Unused. This rule takes no value.}
 }
 \value{
 Findings for supplied values that fail the type check.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/type_email}.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/type_email}.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Metadata/contact_email/type_email: \{\}
+}\if{html}{\out{</div>}}
+
+\code{"alice@example.org"} passes. \code{"alice"} produces a type finding.
+}
+
 \keyword{internal}

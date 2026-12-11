@@ -22,11 +22,13 @@ Read a validation plan from explicit rule files
 \details{
 Reads the saved structure and ordered rules. The model locates fields.
 The YAML supplies the checks and their parameters.
-Business rule IDs use \verb{<sheet>/<control>} or \verb{<sheet>/<field>/<control>}.
+Business rule IDs use \verb{<sheet_name>/<control>} or \verb{<sheet_name>/<field_name>/<control>}.
 Use \code{inputs} to bind named fields. Other rule values and the target
 sheet and optional field ID are passed in \code{parameters}.
 Severity defaults to \code{error}, and description to the rule ID.
-YAML is parsed as data; callbacks must be supplied explicitly.
+Supply the callbacks explicitly. Declare \code{inputs}, \code{context} and
+\code{parameters} as named arguments. The loader rejects \code{...}.
+A signature error identifies the callback, rule ID and missing arguments.
 }
 \seealso{
 \code{\link[=load_named_validation_plan]{load_named_validation_plan()}}, \code{\link[=read_validation_schema]{read_validation_schema()}}

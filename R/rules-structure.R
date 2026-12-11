@@ -1,11 +1,21 @@
 #' Check that the worksheet is present
 #'
-#' Generated rule ID `<sheet>/sheet_present` in the `structure` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/sheet_present` in the `structure` stage.
 #'
 #' @param inputs `sheet` names the required worksheet.
 #' @param context `data` is the named list of supplied worksheet grids.
-#' @param parameters Unused. The generated declaration sets `value` to `TRUE`.
+#' @param parameters Unused. This rule takes no value.
 #' @return A finding for an absent sheet, or `NULL`.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   structure:
+#'     Metadata/sheet_present: {}
+#' ```
+#'
+#' An input that omits the Metadata sheet receives a finding.
 #' @keywords internal
 rule_structure_sheet_present <- function(inputs, context, parameters) {
   if (inputs$sheet %in% names(context$data)) return(NULL)
@@ -15,7 +25,10 @@ rule_structure_sheet_present <- function(inputs, context, parameters) {
 
 #' Check the relative order of the worksheet
 #'
-#' Generated rule ID `<sheet>/sheet_position` in the `structure` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/sheet_position` in the `structure` stage.
+#' The first segment is the name of the worksheet being checked.
 #'
 #' @param inputs `sheet` names the worksheet.
 #' @param context `actual_order` and `expected_order` give the actual and
@@ -23,6 +36,15 @@ rule_structure_sheet_present <- function(inputs, context, parameters) {
 #' @param parameters The declaration supplies its one-based rank in `value`. The
 #'   executor uses the ranks to prepare the expected order.
 #' @return A finding with the actual and expected relative positions, or `NULL`.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   structure:
+#'     Observations/sheet_position: 2
+#' ```
+#'
+#' When all declared sheets are present, Observations comes second. The check
+#' compares the order of declared sheets that are present.
 #' @keywords internal
 rule_structure_sheet_position <- function(inputs, context, parameters) {
   actual <- match(inputs$sheet, context$actual_order)
@@ -34,12 +56,23 @@ rule_structure_sheet_position <- function(inputs, context, parameters) {
 
 #' Check the exact worksheet width
 #'
-#' Generated rule ID `<sheet>/sheet_column_count` in the `structure` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/sheet_column_count` in the `structure` stage.
 #'
 #' @param inputs `sheet` names the worksheet.
 #' @param context `data` supplies its worksheet grid.
 #' @param parameters `value` is the expected number of columns.
 #' @return A finding if the width differs, or `NULL`.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   structure:
+#'     Observations/sheet_column_count: 11
+#' ```
+#'
+#' An Observations sheet with 10 columns receives a finding because the rule
+#' expects exactly 11.
 #' @keywords internal
 rule_structure_sheet_column_count <- function(inputs, context, parameters) {
   columns <- ncol(context$data[[inputs$sheet]])
@@ -57,12 +90,23 @@ minimum_dimension_finding <- function(sheet, actual, expected, dimension) {
 
 #' Check the minimum worksheet height
 #'
-#' Generated rule ID `<sheet>/sheet_minimum_row_count` in the `structure` stage.
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/sheet_minimum_row_count` in the `structure` stage.
 #'
 #' @param inputs `sheet` names the fixed-cell worksheet.
 #' @param context `data` supplies its worksheet grid.
 #' @param parameters `value` is the minimum number of rows.
 #' @return A finding if the grid has too few rows, or `NULL`.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   structure:
+#'     Metadata/sheet_minimum_row_count: 5
+#' ```
+#'
+#' A Metadata grid with four rows receives a finding. A grid with five or more
+#' rows meets the minimum.
 #' @keywords internal
 rule_structure_sheet_minimum_row_count <- function(inputs, context, parameters) {
   minimum_dimension_finding(inputs$sheet, nrow(context$data[[inputs$sheet]]), parameters$value, "rows")
@@ -70,13 +114,24 @@ rule_structure_sheet_minimum_row_count <- function(inputs, context, parameters) 
 
 #' Check the minimum worksheet width
 #'
-#' Generated rule ID `<sheet>/sheet_minimum_column_count` in the `structure`
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+#'
+#' Generated rule ID `<sheet_name>/sheet_minimum_column_count` in the `structure`
 #'   stage.
 #'
 #' @param inputs `sheet` names the fixed-cell worksheet.
 #' @param context `data` supplies its worksheet grid.
 #' @param parameters `value` is the minimum number of columns.
 #' @return A finding if the grid has too few columns, or `NULL`.
+#' @section Example:
+#' ```yaml
+#' stages:
+#'   structure:
+#'     Metadata/sheet_minimum_column_count: 3
+#' ```
+#'
+#' A Metadata grid that ends at column B receives a finding. The model declares
+#' cells through column C.
 #' @keywords internal
 rule_structure_sheet_minimum_column_count <- function(inputs, context, parameters) {
   minimum_dimension_finding(inputs$sheet, ncol(context$data[[inputs$sheet]]), parameters$value, "columns")

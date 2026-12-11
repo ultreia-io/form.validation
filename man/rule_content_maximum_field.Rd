@@ -21,7 +21,20 @@ Findings where both values are eligible and the field exceeds its
 companion.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/maximum_field} in the \code{fields}
-stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/maximum_field} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Samples/minimum_length/maximum_field: "maximum_length"
+}\if{html}{\out{</div>}}
+
+A row with minimum length \code{16} and maximum length \code{15} receives a finding in
+the minimum length column.
+}
+
 \keyword{internal}

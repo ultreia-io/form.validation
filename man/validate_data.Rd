@@ -65,8 +65,9 @@ Status is \code{completed}, \code{skipped}, \code{incomplete}, or \code{failed}.
 }
 }
 \description{
-Run structural checks first. Field and business checks run only when the
-complete structure stage passes. No workbook readers, network lookups, or
+Run the structure stage first. The content stage runs once the complete
+structure stage passes. Both stages can include generated and business rules.
+No workbook readers, network lookups, or
 report rendering are invoked. Data, references, and configuration are caller-owned.
 }
 \details{

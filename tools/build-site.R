@@ -31,9 +31,10 @@ if (!length(validation_examples) || !all(file.copy(validation_examples, website_
 if (!file.copy("LICENSE", file.path(website_assets, "LICENSE"), overwrite = TRUE))
   stop("Could not prepare the website licence.", call. = FALSE)
 
-# Keep private topics in the installed R help and exclude them from the website.
+# Include the generated callbacks in the reference alongside the public API.
 site <- pkgdown::as_pkgdown()
-site$topics <- site$topics[!site$topics$internal, ]
+generated_rules <- grepl("^rule_(structure|content)_", site$topics$name)
+site$topics <- site$topics[!site$topics$internal | generated_rules, ]
 
 local({
   # Let pkgdown render the shipped Markdown through its native home pages.

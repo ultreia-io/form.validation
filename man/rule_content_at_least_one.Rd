@@ -19,6 +19,22 @@ The worksheet data, options and cache supply their prepared values.}
 One finding per populated row where all selected fields are empty.
 }
 \description{
-Generated rule ID \verb{<sheet>/at_least_one} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/at_least_one} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Notes/at_least_one:
+      value: [category, count, confirmed]
+      severity: warning
+}\if{html}{\out{</div>}}
+
+A populated note with no category, count or confirmation receives a warning.
+A count of zero satisfies the check.
+}
+
 \keyword{internal}

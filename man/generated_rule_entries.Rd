@@ -2,7 +2,7 @@
 % Please edit documentation in R/rules-internal.R
 \name{generated_rule_entries}
 \alias{generated_rule_entries}
-\title{Describe generated field rules for serialization}
+\title{Describe generated rules for serialization}
 \usage{
 generated_rule_entries(plan, stage)
 }
@@ -15,6 +15,6 @@ generated_rule_entries(plan, stage)
 Ordered mapping from rule IDs to values and non-default options.
 }
 \description{
-Describe generated field rules for serialization
+Describe generated rules for serialization
 }
 \keyword{internal}

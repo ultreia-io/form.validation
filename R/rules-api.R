@@ -60,7 +60,7 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #' Generate a validation plan from a form model
 #'
 #' Recheck the definition through form.model's public API, then generate ordered
-#' sheet and field checks. Append explicit custom rules without modifying the model.
+#' structure and content checks. Append explicit custom rules without modifying the model.
 #' @param model A `form_model` from form.model.
 #' @param rules List of custom rules created by [`create_validation_rule()`][form.validation::create_validation_rule].
 #' @return A `validation_plan` with checked `model`, ordered `rules`, and
@@ -271,11 +271,13 @@ load_named_validation_plan <- function(name, directory, checks = list(), lookup_
 #' @return A `validation_plan` for [`validate_data()`][form.validation::validate_data].
 #' @details Reads the saved structure and ordered rules. The model locates fields.
 #'   The YAML supplies the checks and their parameters.
-#'   Business rule IDs use `<sheet>/<control>` or `<sheet>/<field>/<control>`.
+#'   Business rule IDs use `<sheet_name>/<control>` or `<sheet_name>/<field_name>/<control>`.
 #'   Use `inputs` to bind named fields. Other rule values and the target
 #'   sheet and optional field ID are passed in `parameters`.
 #'   Severity defaults to `error`, and description to the rule ID.
-#'   YAML is parsed as data; callbacks must be supplied explicitly.
+#'   Supply the callbacks explicitly. Declare `inputs`, `context` and
+#'   `parameters` as named arguments. The loader rejects `...`.
+#'   A signature error identifies the callback, rule ID and missing arguments.
 #' @seealso [`load_named_validation_plan()`][form.validation::load_named_validation_plan], [`read_validation_schema()`][form.validation::read_validation_schema]
 #' @export
 read_validation_plan_from_rulesets <- function(paths, model, checks = list()) {
@@ -322,7 +324,7 @@ write_named_validation_rules <- function(name, directory, version = "1.0.0", ove
 
 #' Write model-derived validation files
 #' @param model Checked form.model model.
-#' @param generated_path Output YAML path for generated structure and field rules.
+#' @param generated_path Output YAML path for generated structure and content rules.
 #' @param version Version shared by all validation files.
 #' @param overwrite Replace existing matching generated files; defaults to `FALSE`.
 #' @return The generated path, invisibly.

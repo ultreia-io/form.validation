@@ -7,8 +7,8 @@
 parse_validation_rule_id(id)
 }
 \arguments{
-\item{id}{Rule ID of the form \verb{<sheet>/<control>} or
-\verb{<sheet>/<field>/<control>}.}
+\item{id}{Rule ID of the form \verb{<sheet_name>/<control>} or
+\verb{<sheet_name>/<field_name>/<control>}.}
 }
 \value{
 A list containing the scope, sheet, target ID and control.

@@ -20,6 +20,23 @@ lists the grouping fields on the same sheet.}
 Findings at eligible cells with an unexpected sequence number.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/sequence} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/sequence} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Samples/sample_no/sequence:
+      value:
+        start: 1
+        group_by: [station, observation_id]
+}\if{html}{\out{</div>}}
+
+Within one station and observation, sample numbers 1 and 3 produce a finding
+on the second row because it should contain 2.
+}
+
 \keyword{internal}

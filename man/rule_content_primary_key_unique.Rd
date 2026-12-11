@@ -20,6 +20,20 @@ A finding for every row with a duplicate complete, correctly typed
 key.
 }
 \description{
-Generated rule ID \verb{<sheet>/primary_key_unique} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/primary_key_unique} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Observations/primary_key_unique: ["station", "observation_id"]
+}\if{html}{\out{</div>}}
+
+If two rows share station \code{"001"} and observation ID \code{"OBS-001"}, the rule
+reports both rows.
+}
+
 \keyword{internal}

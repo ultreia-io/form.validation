@@ -5,7 +5,7 @@ Authors@R:
     person("Tony", "Chemit", role = c("aut", "cre", "cph"),
            email = "dev@tchemit.fr",
            comment = c(ORCID = "0009-0007-1802-5256", URL = "https://ultreia.io"))
-Description: Generates and executes structural and field checks from explicit
+Description: Generates and executes structure and content checks from explicit
     form models. Validates supplied worksheet data and reference values,
     supports custom rules, and returns findings with source coordinates and
     execution status. Provides an Excel input adapter and exports

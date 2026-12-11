@@ -18,6 +18,19 @@ positions, numeric comparison values and physical coordinates.}
 Findings at eligible cells with values above the bound.
 }
 \description{
-Generated rule ID \verb{<sheet>/<field>/maximum} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+
+Generated rule ID \verb{<sheet_name>/<field_name>/maximum} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Observations/count/maximum: 1000
+}\if{html}{\out{</div>}}
+
+A count of \code{1000} passes. A count of \code{1001} produces a finding.
+}
+
 \keyword{internal}

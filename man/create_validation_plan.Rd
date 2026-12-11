@@ -21,7 +21,7 @@ use \code{\link[=write_validation_rules]{write_validation_rules()}} and \code{\l
 }
 \description{
 Recheck the definition through form.model's public API, then generate ordered
-sheet and field checks. Append explicit custom rules without modifying the model.
+structure and content checks. Append explicit custom rules without modifying the model.
 }
 \details{
 Supported declarations include declared sheets, sheet order,

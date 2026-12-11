@@ -21,6 +21,23 @@ Findings for complete, correctly typed child keys absent from the
 parent.
 }
 \description{
-Generated rule ID \verb{<sheet>/parent_key} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/parent_key} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Samples/parent_key:
+      value:
+        sheet: Observations
+        fields: [station, observation_id]
+}\if{html}{\out{</div>}}
+
+A sample with a complete station and observation ID receives a finding if
+that pair is absent from the Observations primary key.
+}
+
 \keyword{internal}

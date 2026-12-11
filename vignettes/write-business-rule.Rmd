@@ -1,0 +1,199 @@
+---
+title: "Write a rule for two fields"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Write a rule for two fields}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+> Write and test a business rule that checks whether a latitude and longitude
+> fall inside a polygon.
+
+## 0. Prerequisites
+
+Before starting this guide, make sure you have installed `form.validation` and
+`sf`. Start in a working directory where you can save the two YAML files.
+[Install form.validation](../index.html#installation)
+
+## 1. Describe the two fields
+
+> Use a small workbook model so you can test the rule with known inputs.
+
+Save this model as `form-model.yaml`. Row 1 holds the column names and data
+starts on row 2.
+
+```yaml
+schema_version: "1.0.0"
+form:
+  id: positions
+  version: "1"
+  kind: workbook
+sheets:
+  Positions:
+    layout:
+      kind: table
+      start_row: 2
+    fields:
+      latitude:
+        type: latitude
+        mandatory: true
+      longitude:
+        type: longitude
+        mandatory: true
+```
+
+```{r load-model, eval=FALSE}
+position_model <- form.model::read_form_model("form-model.yaml")
+```
+
+Generate the structure, presence and type rules from the model.
+
+```{r generate-rules, eval=FALSE}
+form.validation::write_validation_rules(
+  model = position_model,
+  generated_path = "generated-validation.yaml",
+  version = "1"
+)
+```
+
+## 2. Declare the business rule
+
+> Give the callback both fields from the same sheet.
+
+Save this declaration as `business-validation.yaml`. Use the same model ID,
+model version and rules version as the generated file.
+
+```yaml
+schema_version: "1.0.0"
+rules_version: "1"
+model:
+  id: positions
+  version: "1"
+stages:
+  content:
+    Positions/in_atlantic_ocean:
+      severity: error
+      inputs:
+        latitude: Positions.latitude
+        longitude: Positions.longitude
+```
+
+`Positions/in_atlantic_ocean` targets the sheet. The two entries under `inputs`
+identify the fields the callback receives. The `content` stage and the control
+name select `rule_content_in_atlantic_ocean()`.
+
+## 3. Write the callback
+
+> Check each complete, correctly typed pair and report its Excel row when it
+> falls outside the polygon.
+
+Create a fictional rectangle in the Atlantic for the test. Its coordinates are
+in longitude, latitude order. For operational validation, use the polygon
+approved for your reporting programme.
+
+```{r prepare-region, eval=FALSE}
+atlantic_test_area <- sf::st_as_sfc(
+  "POLYGON ((-50 0, -20 0, -20 30, -50 30, -50 0))",
+  crs = 4326
+)
+```
+
+Define the callback in the same R session. Each prepared field has an
+`eligible` vector of positions and a `rows` vector of physical Excel row
+numbers. Intersect the eligible positions to select rows where both values
+can be checked. The generated rules handle missing or incorrectly typed values.
+
+```{r define-callback, eval=FALSE}
+rule_content_in_atlantic_ocean <- function(inputs, context, parameters) {
+  latitude <- inputs$latitude
+  longitude <- inputs$longitude
+
+  positions <- intersect(latitude$eligible, longitude$eligible)
+  if (!length(positions)) return(NULL)
+
+  coordinates <- data.frame(
+    longitude = unlist(longitude$original[positions], use.names = FALSE),
+    latitude = unlist(latitude$original[positions], use.names = FALSE)
+  )
+  points <- sf::st_as_sf(
+    coordinates,
+    coords = c("longitude", "latitude"),
+    crs = 4326
+  )
+
+  outside <- which(lengths(sf::st_intersects(points, atlantic_test_area)) == 0L)
+  if (!length(outside)) return(NULL)
+
+  form.validation::create_validation_findings(
+    message = "Position is outside the test area.",
+    sheet = parameters$sheet,
+    row = latitude$rows[positions[outside]],
+    value = Map(
+      function(lat, lon) c(latitude = lat, longitude = lon),
+      coordinates$latitude[outside],
+      coordinates$longitude[outside]
+    ),
+    expected = list("Inside the test area")
+  )
+}
+```
+
+The engine supplies `parameters$sheet` from the rule ID and adds the rule's
+severity to the findings. This callback uses the polygon already loaded in R.
+
+## 4. Run and check the rule
+
+> Confirm that an outside point produces a finding at the expected row.
+
+Register the callback when loading the two rule files. Keep `inputs`, `context`
+and `parameters` in the signature. The loader names the callback and the YAML
+rule if it finds a missing argument.
+
+```{r load-rule, eval=FALSE}
+position_plan <- form.validation::read_validation_plan_from_rulesets(
+  paths = c("generated-validation.yaml", "business-validation.yaml"),
+  model = position_model,
+  checks = list(rule_content_in_atlantic_ocean = rule_content_in_atlantic_ocean)
+)
+```
+
+Create a worksheet grid with a header row, one point inside the test area, one
+outside and one with a missing latitude.
+
+```{r demo-data, eval=FALSE}
+position_data <- list(
+  Positions = matrix(
+    list("latitude", "longitude", 15, -35, 15, 60, NA_real_, -35),
+    ncol = 2,
+    byrow = TRUE
+  )
+)
+```
+
+Run validation and inspect the rule IDs and Excel rows for the errors.
+
+```{r run-validation, eval=FALSE}
+position_result <- form.validation::validate_data(
+  plan = position_plan,
+  data = position_data
+)
+```
+
+```{r show-findings, eval=FALSE}
+subset(position_result$findings, severity == "error", select = c(rule_id, row))
+```
+
+```text
+                       rule_id row
+2 Positions/latitude/mandatory   4
+3  Positions/in_atlantic_ocean   3
+```
+
+The generated presence rule reports the missing latitude at row 4. The
+business rule reports the complete pair outside the test area at row 3.
+
+## What’s next?
+
+- [Using validation in your package](downstream-packages.html) shows how to
+  register callbacks and run the plan against a workbook.

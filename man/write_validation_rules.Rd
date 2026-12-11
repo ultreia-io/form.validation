@@ -14,7 +14,7 @@ write_validation_rules(
 \arguments{
 \item{model}{Checked form.model model.}
 
-\item{generated_path}{Output YAML path for generated structure and field rules.}
+\item{generated_path}{Output YAML path for generated structure and content rules.}
 
 \item{version}{Version shared by all validation files.}
 

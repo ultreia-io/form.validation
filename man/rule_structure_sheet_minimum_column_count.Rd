@@ -17,7 +17,21 @@ rule_structure_sheet_minimum_column_count(inputs, context, parameters)
 A finding if the grid has too few columns, or \code{NULL}.
 }
 \description{
-Generated rule ID \verb{<sheet>/sheet_minimum_column_count} in the \code{structure}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/sheet_minimum_column_count} in the \code{structure}
 stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  structure:
+    Metadata/sheet_minimum_column_count: 3
+}\if{html}{\out{</div>}}
+
+A Metadata grid that ends at column B receives a finding. The model declares
+cells through column C.
+}
+
 \keyword{internal}

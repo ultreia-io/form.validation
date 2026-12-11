@@ -20,6 +20,20 @@ A finding for every row with a duplicate complete, correctly typed
 key.
 }
 \description{
-Generated rule ID \verb{<sheet>/unique_key} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/unique_key} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Notes/unique_key: ["station", "observation_id", "category"]
+}\if{html}{\out{</div>}}
+
+Two rows with the same station, observation ID and category produce two
+findings. Rows with a missing category do not participate in this comparison.
+}
+
 \keyword{internal}

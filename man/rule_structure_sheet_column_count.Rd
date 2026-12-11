@@ -17,6 +17,20 @@ rule_structure_sheet_column_count(inputs, context, parameters)
 A finding if the width differs, or \code{NULL}.
 }
 \description{
-Generated rule ID \verb{<sheet>/sheet_column_count} in the \code{structure} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/sheet_column_count} in the \code{structure} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  structure:
+    Observations/sheet_column_count: 11
+}\if{html}{\out{</div>}}
+
+An Observations sheet with 10 columns receives a finding because the rule
+expects exactly 11.
+}
+
 \keyword{internal}

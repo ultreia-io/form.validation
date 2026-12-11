@@ -59,7 +59,7 @@ sys.source(file.path(validation_directory, "business.R"), validation_callbacks)
 validation_rule_plan <- read_validation_plan_from_rulesets(
   file.path(validation_directory, c("generated-validation.yaml", "business-validation.yaml")),
   model = reference_preparation$model,
-  checks = list(total_count = validation_callbacks$total_count))
+  checks = list(rule_content_total_count = validation_callbacks$rule_content_total_count))
 ```
 
 Structure checks run first. Content checks run only when structure passes.

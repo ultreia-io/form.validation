@@ -6,122 +6,122 @@ model:
 stages:
   structure:
     # Sheet Metadata (4 errors, 0 warnings, 0 info)
-    Metadata/sheet_present: true
+    Metadata/sheet_present: {}
     Metadata/sheet_position: 1
     Metadata/sheet_minimum_row_count: 5
     Metadata/sheet_minimum_column_count: 3
     # Sheet Observations (3 errors, 0 warnings, 0 info)
-    Observations/sheet_present: true
+    Observations/sheet_present: {}
     Observations/sheet_position: 2
     Observations/sheet_column_count: 11
     # Sheet Samples (3 errors, 0 warnings, 0 info)
-    Samples/sheet_present: true
+    Samples/sheet_present: {}
     Samples/sheet_position: 3
     Samples/sheet_column_count: 6
     # Sheet Measurements (3 errors, 0 warnings, 0 info)
-    Measurements/sheet_present: true
+    Measurements/sheet_present: {}
     Measurements/sheet_position: 4
     Measurements/sheet_column_count: 5
     # Sheet Equipment (3 errors, 0 warnings, 0 info)
-    Equipment/sheet_present: true
+    Equipment/sheet_present: {}
     Equipment/sheet_position: 5
     Equipment/sheet_column_count: 3
     # Sheet Notes (3 errors, 0 warnings, 0 info)
-    Notes/sheet_present: true
+    Notes/sheet_present: {}
     Notes/sheet_position: 6
     Notes/sheet_column_count: 5
   content:
     # Sheet Metadata (7 errors, 1 warning, 0 info)
-    Metadata/submission/mandatory: true
-    Metadata/submission/type_string: true
+    Metadata/submission/mandatory: {}
+    Metadata/submission/type_string: {}
     Metadata/submission/pattern: "^[0-9]{3}$"
-    Metadata/date/mandatory: true
-    Metadata/date/type_date: true
-    Metadata/contact_email/type_email: true
+    Metadata/date/mandatory: {}
+    Metadata/date/type_date: {}
+    Metadata/contact_email/type_email: {}
     Metadata/contact_email/reference: {"value": {"id": "registries/contacts/email", "matching": "exact"}, "severity": "warning"}
-    Metadata/comment/type_string: true
+    Metadata/comment/type_string: {}
     # Sheet Observations (24 errors, 1 warning, 1 info)
-    Observations/row_count: {"value": true, "severity": "info"}
-    Observations/station/mandatory: true
-    Observations/station/type_string: true
+    Observations/row_count: {"severity": "info"}
+    Observations/station/mandatory: {}
+    Observations/station/type_string: {}
     Observations/station/reference: {"value": {"id": "code_lists/stations/code", "matching": "exact"}, "ignore_case": false}
-    Observations/count/mandatory: true
-    Observations/count/type_integer: true
+    Observations/count/mandatory: {}
+    Observations/count/type_integer: {}
     Observations/count/minimum: 0
     Observations/count/maximum: 1000
-    Observations/length/type_number: true
+    Observations/length/type_number: {}
     Observations/length/minimum: 0
     Observations/unit/required_field: "length"
-    Observations/unit/type_string: true
+    Observations/unit/type_string: {}
     Observations/unit/enum: ["cm", "m"]
-    Observations/active/mandatory: true
-    Observations/active/type_boolean: true
-    Observations/observed_at/type_datetime: true
-    Observations/latitude/type_latitude: true
-    Observations/longitude/type_longitude: true
-    Observations/observation_id/mandatory: true
-    Observations/observation_id/type_string: true
+    Observations/active/mandatory: {}
+    Observations/active/type_boolean: {}
+    Observations/observed_at/type_datetime: {}
+    Observations/latitude/type_latitude: {}
+    Observations/longitude/type_longitude: {}
+    Observations/observation_id/mandatory: {}
+    Observations/observation_id/type_string: {}
     Observations/observation_id/pattern: "^OBS-[0-9]{3}$"
-    Observations/quality/type_integer: true
+    Observations/quality/type_integer: {}
     Observations/quality/enum: [1, 2, 3]
-    Observations/observer/type_string: true
+    Observations/observer/type_string: {}
     Observations/observer/reference: {"value": {"id": "code_lists/observers/code", "matching": "exact"}, "severity": "warning"}
     Observations/primary_key_unique: ["station", "observation_id"]
     # Sheet Samples (17 errors, 0 warnings, 1 info)
-    Samples/row_count: {"value": true, "severity": "info"}
-    Samples/station/mandatory: true
-    Samples/station/type_string: true
-    Samples/observation_id/mandatory: true
-    Samples/observation_id/type_string: true
-    Samples/sample_no/mandatory: true
-    Samples/sample_no/type_integer: true
+    Samples/row_count: {"severity": "info"}
+    Samples/station/mandatory: {}
+    Samples/station/type_string: {}
+    Samples/observation_id/mandatory: {}
+    Samples/observation_id/type_string: {}
+    Samples/sample_no/mandatory: {}
+    Samples/sample_no/type_integer: {}
     Samples/sample_no/sequence: {"value": {"start": 1, "group_by": ["station", "observation_id"]}}
-    Samples/minimum_length/type_number: true
+    Samples/minimum_length/type_number: {}
     Samples/minimum_length/minimum: 0
     Samples/minimum_length/maximum_field: "maximum_length"
-    Samples/maximum_length/type_number: true
+    Samples/maximum_length/type_number: {}
     Samples/maximum_length/minimum: 0
     Samples/unit/required_field: "minimum_length"
-    Samples/unit/type_string: true
+    Samples/unit/type_string: {}
     Samples/unit/enum: ["cm", "m"]
     Samples/primary_key_unique: ["station", "observation_id", "sample_no"]
     Samples/parent_key: {"value": {"sheet": "Observations", "fields": ["station", "observation_id"]}}
     # Sheet Measurements (14 errors, 0 warnings, 1 info)
-    Measurements/row_count: {"value": true, "severity": "info"}
-    Measurements/station/mandatory: true
-    Measurements/station/type_string: true
-    Measurements/observation_id/mandatory: true
-    Measurements/observation_id/type_string: true
-    Measurements/sample_no/mandatory: true
-    Measurements/sample_no/type_integer: true
-    Measurements/reading_no/mandatory: true
-    Measurements/reading_no/type_integer: true
+    Measurements/row_count: {"severity": "info"}
+    Measurements/station/mandatory: {}
+    Measurements/station/type_string: {}
+    Measurements/observation_id/mandatory: {}
+    Measurements/observation_id/type_string: {}
+    Measurements/sample_no/mandatory: {}
+    Measurements/sample_no/type_integer: {}
+    Measurements/reading_no/mandatory: {}
+    Measurements/reading_no/type_integer: {}
     Measurements/reading_no/sequence: {"value": {"start": 1, "group_by": ["station", "observation_id", "sample_no"]}}
-    Measurements/value/mandatory: true
-    Measurements/value/type_number: true
+    Measurements/value/mandatory: {}
+    Measurements/value/type_number: {}
     Measurements/value/minimum: 0
     Measurements/primary_key_unique: ["station", "observation_id", "sample_no", "reading_no"]
     Measurements/parent_key: {"value": {"sheet": "Samples", "fields": ["station", "observation_id", "sample_no"]}}
     # Sheet Equipment (8 errors, 0 warnings, 1 info)
-    Equipment/row_count: {"value": true, "severity": "info"}
-    Equipment/equipment_id/mandatory: true
-    Equipment/equipment_id/type_string: true
-    Equipment/serial/mandatory: true
-    Equipment/serial/type_string: true
-    Equipment/serial/unique: true
-    Equipment/label/mandatory: true
-    Equipment/label/type_string: true
+    Equipment/row_count: {"severity": "info"}
+    Equipment/equipment_id/mandatory: {}
+    Equipment/equipment_id/type_string: {}
+    Equipment/serial/mandatory: {}
+    Equipment/serial/type_string: {}
+    Equipment/serial/unique: {}
+    Equipment/label/mandatory: {}
+    Equipment/label/type_string: {}
     Equipment/primary_key_unique: ["equipment_id"]
     # Sheet Notes (10 errors, 1 warning, 1 info)
-    Notes/row_count: {"value": true, "severity": "info"}
-    Notes/station/mandatory: true
-    Notes/station/type_string: true
-    Notes/observation_id/mandatory: true
-    Notes/observation_id/type_string: true
-    Notes/category/type_string: true
-    Notes/count/type_integer: true
+    Notes/row_count: {"severity": "info"}
+    Notes/station/mandatory: {}
+    Notes/station/type_string: {}
+    Notes/observation_id/mandatory: {}
+    Notes/observation_id/type_string: {}
+    Notes/category/type_string: {}
+    Notes/count/type_integer: {}
     Notes/count/minimum: 0
-    Notes/confirmed/type_boolean: true
+    Notes/confirmed/type_boolean: {}
     Notes/unique_key: ["station", "observation_id", "category"]
     Notes/at_least_one: {"value": ["category", "count", "confirmed"], "severity": "warning"}
     Notes/parent_key: {"value": {"sheet": "Observations", "fields": ["station", "observation_id"]}}

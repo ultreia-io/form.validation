@@ -11,12 +11,25 @@ rule_structure_sheet_present(inputs, context, parameters)
 
 \item{context}{\code{data} is the named list of supplied worksheet grids.}
 
-\item{parameters}{Unused. The generated declaration sets \code{value} to \code{TRUE}.}
+\item{parameters}{Unused. This rule takes no value.}
 }
 \value{
 A finding for an absent sheet, or \code{NULL}.
 }
 \description{
-Generated rule ID \verb{<sheet>/sheet_present} in the \code{structure} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/sheet_present} in the \code{structure} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  structure:
+    Metadata/sheet_present: \{\}
+}\if{html}{\out{</div>}}
+
+An input that omits the Metadata sheet receives a finding.
+}
+
 \keyword{internal}

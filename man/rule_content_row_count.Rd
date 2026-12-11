@@ -18,6 +18,21 @@ layout and its first data row.}
 An informational finding with the row count after the preamble.
 }
 \description{
-Generated rule ID \verb{<sheet>/row_count} in the \code{content} stage.
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
+
+Generated rule ID \verb{<sheet_name>/row_count} in the \code{content} stage.
 }
+\section{Example}{
+
+
+\if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
+  content:
+    Observations/row_count:
+      severity: info
+}\if{html}{\out{</div>}}
+
+If the first data row is 6 and the grid ends at row 8, the rule records three
+data rows as an informational finding.
+}
+
 \keyword{internal}

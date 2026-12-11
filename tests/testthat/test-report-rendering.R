@@ -101,3 +101,33 @@ test_that("individual and aggregate reports retain informational counts and card
     expect_match(html, 'data-(count|total)="infos"')
   }
 })
+
+test_that("aggregate reports validate group paths and individual filenames before rendering", {
+  directory <- withr::local_tempdir()
+  descriptors <- data.frame(directory = "2024/form.xlsx", report = "index.html", year = "2025")
+  render <- function(rows) write_aggregate_validation_reports(
+    descriptors = rows, directory = directory, group_columns = "year", identity_columns = "year")
+  expect_error(render(descriptors), "differs from grouping metadata")
+  descriptors$year <- ".."
+  expect_error(render(descriptors), "Invalid grouping directory component")
+  descriptors$year <- "2024"
+  descriptors$report <- "../index.html"
+  expect_error(render(descriptors), "Invalid individual report filename")
+})
+
+test_that("HTML generation reuses matching CSVs and protects edited results", {
+  directory <- withr::local_tempdir()
+  report <- prepare_validation_report_data(validate_fixture(), fixture_model())
+  paths <- write_validation_results_csv(report, directory)
+  index <- file.path(directory, "index.html")
+  write_validation_report(report, index)
+  expect_true(file.exists(index))
+
+  writeLines("edited summary", paths[["summary"]])
+  second <- file.path(directory, "second.html")
+  expect_error(write_validation_report(report, second), "Existing CSV files differ")
+  expect_identical(readLines(paths[["summary"]]), "edited summary")
+  expect_false(file.exists(second))
+  write_validation_report(report, index, overwrite = TRUE)
+  expect_identical(utils::read.csv(paths[["summary"]], fileEncoding = "UTF-8-BOM")$status, "valid")
+})

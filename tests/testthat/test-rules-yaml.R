@@ -355,3 +355,21 @@ test_that("each ruleset requires stages", {
     model = list(id = "fixture", version = "1"), stage = "fields", rules = list()), generated)
   expect_error(read_validation_plan_from_rulesets(generated, fixture_model()), "expected keys")
 })
+
+test_that("generation preserves business files and loading rejects mixed rule versions", {
+  directory <- withr::local_tempdir()
+  model <- fixture_model()
+  generated <- file.path(directory, "generated.yaml")
+  write_validation_rules(model, generated, version = "2")
+  business <- business_path()
+  on.exit(unlink(business))
+  original <- readLines(business)
+  expect_error(write_validation_rules(model, business, overwrite = TRUE),
+               "Only a generated ruleset can be replaced")
+  expect_identical(readLines(business), original)
+  expect_error(read_validation_plan_from_rulesets(c(generated, business), model),
+               "Different rules_version values")
+  expect_error(read_validation_plan_from_rulesets(character(), model), "explicit YAML filenames")
+  expect_error(read_validation_plan_from_rulesets(generated, model, checks = list(total = 1)),
+               "checks must contain functions")
+})

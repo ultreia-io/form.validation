@@ -51,3 +51,9 @@ test_that("catalogue-prepared indexes retain aliases under rule case policies", 
   result <- validate_fixture(data, references)
   expect_equal(nrow(declared_findings(result)), 1L)
 })
+
+test_that("an empty catalogue collection prepares zero lookup indexes", {
+  prepared <- prepare_validation_lookups(list())
+  expect_identical(names(attr(prepared, "validation_indexes")), character())
+  expect_length(attr(prepared, "validation_indexes"), 0L)
+})

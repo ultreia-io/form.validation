@@ -68,3 +68,29 @@ test_that("invalid API inputs fail before execution", {
   expect_error(create_validation_finding("bad", row = 0), "positive integer")
   expect_error(create_validation_rule("x", function(...) NULL, severity = "fatal"), "severity")
 })
+
+test_that("incomplete custom checks identify the affected sheet and field", {
+  rule <- create_validation_rule("business/station", function(...) {
+    signal_validation_incomplete("Station unavailable", sheet = "Observations",
+                                 field = "Observations.site")
+  })
+  result <- validate_fixture(rules = list(rule))
+  record <- subset(result$execution, rule_id == "business/station")
+  expect_identical(record$status, "incomplete")
+  expect_identical(record$sheet, "Observations")
+  expect_identical(record$field, "Observations.site")
+  expect_false(result$complete)
+})
+
+test_that("the preparation step reserves its execution ID", {
+  rule <- create_validation_rule("data/prepare", function(...) NULL)
+  plan <- create_validation_plan(fixture_model(), list(rule))
+  expect_error(validate_data(plan, fixture_data(), prepare_data = identity),
+               "data/prepare is reserved")
+})
+
+test_that("public validation functions reject ambiguous targets", {
+  expect_error(prepare_validation_lookups(list(), ids = ""), "nonempty reference names")
+  expect_error(create_validation_finding("Review", field = ""), "field must be a name")
+  expect_error(validate_data(list(), fixture_data()), "plan must come from")
+})

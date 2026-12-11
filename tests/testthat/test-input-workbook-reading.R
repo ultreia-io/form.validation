@@ -65,3 +65,29 @@ test_that("an unreadable workbook records the read failure and skips every plann
   expect_identical(result$execution$rule_id[-1], unname(vapply(plan$rules, "[[", "", "id")))
   expect_true(all(result$execution$status[-1] == "skipped"))
 })
+
+test_that("workbook entry points reject invalid options before reading input", {
+  path <- "unused.xlsx"
+  expect_error(read_workbook_cells(path, timed = FALSE), "timed must be a function")
+  expect_error(read_workbook_cells(path, trim_ws = NA), "trim_ws")
+  expect_error(validate_workbook(path, plan = list()), "validation_plan")
+  plan <- create_validation_plan(field_model("integer"))
+  expect_error(validate_workbook(path, plan, prepare_data = TRUE), "Invalid reader")
+})
+
+test_that("workbook validation can use raw values and skips conversion after structural failure", {
+  plan <- create_validation_plan(field_model("integer"))
+  raw <- validate_workbook("values.xlsx", plan, prepare_data = NULL,
+                           reader = function(path, timed) list(Values = data.frame(value = "42")),
+                           log = function(...) NULL)
+  expect_true(raw$structure_passed)
+  expect_true("field/Values.value/type" %in% raw$findings$rule_id)
+
+  messages <- character()
+  wrong_sheet <- validate_workbook("values.xlsx", plan,
+    reader = function(path, timed) list(Other = data.frame(value = "42")),
+    prepare_data = function(data, model) stop("Unexpected conversion"),
+    log = function(message) messages <<- c(messages, message))
+  expect_false(wrong_sheet$structure_passed)
+  expect_true(any(grepl("conversion=skipped", messages, fixed = TRUE)))
+})

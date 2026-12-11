@@ -56,3 +56,30 @@ test_that("datetime conversion applies UTC offsets and preserves fractional seco
                "2024-01-01T12:00+14:01", "2024-01-01T12:00+00:60")
   expect_identical(convert_test_values("datetime", invalid), as.list(invalid))
 })
+
+test_that("missing-value tokens match whole cells with the requested case policy", {
+  model <- field_model("string")
+  data <- list(Values = data.frame(value = c("missing", "Missing", " missing")))
+  exact <- convert_form_field_values(data, model, na_strings = "Missing")
+  expect_identical(exact$Values$value, list("missing", NA_character_, " missing"))
+
+  tokens <- function(field) {
+    expect_identical(field$id, "Values.value")
+    "Missing"
+  }
+  folded <- convert_form_field_values(data, model, na_strings = tokens, na_ignore_case = TRUE)
+  expect_identical(folded$Values$value, list(NA_character_, NA_character_, " missing"))
+  expect_error(convert_form_field_values(data, model, na_ignore_case = NA), "na_ignore_case")
+  expect_error(convert_form_field_values(data, model, na_strings = NA_character_), "na_strings")
+  expect_error(convert_form_field_values(data, model, na_strings = function(field) 1),
+               "Missing-value tokens.*Values.value")
+})
+
+test_that("conversion leaves grids unchanged when declared cells are absent", {
+  model <- field_model("integer")
+  for (data in list(list(Other = data.frame(value = "42")),
+                    list(Values = data.frame(row.names = 1L)),
+                    list(Values = data.frame(value = character())))) {
+    expect_identical(convert_form_field_values(data, model), data)
+  }
+})

@@ -455,6 +455,8 @@ write_aggregate_validation_reports <- function(descriptors, directory, group_col
       rows <- prepared$parts[[kind]]
       if (is.null(rows) || !nrow(rows)) return(NULL)
       rows$input <- rep(d$directory, nrow(rows))
+      # JSON omits a missing rules version; summary.csv retains it as empty text.
+      rows$rules_version <- rep(summary$rules_version, nrow(rows))
       rows$report <- rep(paste0("../", d$directory, "/", d$report), nrow(rows))
       for (key in reference_context_columns) rows[[key]] <- rep(d[[key]], nrow(rows))
       rows

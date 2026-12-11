@@ -42,7 +42,7 @@ test_that("CSV preserves values and combines validation and execution problems",
   expect_identical(summary$errors, "1")
   expect_identical(summary$incomplete, "1")
   expect_identical(summary$failed, "1")
-  details <- details[details$rule_id != "sheet/Observations/row_count", ]
+  details <- details[details$rule_id != "Observations/row_count", ]
   expect_identical(details$kind, c("validation", "validation", "incomplete", "failed"))
   expect_identical(details$value[[2]], "001")
   expect_identical(details$message[[2]], 'Review "é", please\nnext line')

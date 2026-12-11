@@ -21,14 +21,14 @@ test_that("reference findings and missing execution are distinct", {
 })
 
 test_that("custom rules receive explicit inputs and return portable findings", {
-  rule <- create_validation_rule("custom/limit", function(model, data, references, config) {
-    stopifnot(form.model::get_form_metadata(model)$form$id == "fixture")
-    stopifnot(identical(references[["code_lists/sites/code"]]$values, c("north", "south")))
-    values <- data$Observations$amount
-    bad <- which(values > config$custom$limit)
+  rule <- create_validation_rule("custom/limit", function(inputs, context, parameters) {
+    stopifnot(form.model::get_form_metadata(context$model)$form$id == "fixture")
+    stopifnot(identical(context$references[["code_lists/sites/code"]]$values, c("north", "south")))
+    values <- context$data$Observations$amount
+    bad <- which(values > context$config$custom$limit)
     if (length(bad)) do.call(rbind, lapply(bad, function(row) {
       create_validation_finding("Amount exceeds configured limit", "Observations", "amount", row, 2,
-                         values[[row]], config$custom$limit)
+                         values[[row]], context$config$custom$limit)
     }))
   })
   result <- validate_fixture(rules = list(rule), config = list(custom = list(limit = 1)))

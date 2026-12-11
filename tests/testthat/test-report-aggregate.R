@@ -23,7 +23,7 @@ test_that("group reports count repeated issues and link to the contributing form
     for (scope in c("", groups)) {
       folder <- file.path(directory, scope)
       issues <- utils::read.csv(file.path(folder, "issues.csv"))
-      minimum <- issues[issues$rule_id == "field/Observations.amount/minimum", ]
+      minimum <- issues[issues$rule_id == "Observations/amount/minimum", ]
       forms <- if (nzchar(scope)) 1L else 2L
       expect_equal(minimum$occurrences, 2L * forms)
       expect_equal(minimum$affected_files, forms)

@@ -3,11 +3,11 @@ test_that("plans expose stable rule identities and preserve declared severity", 
   before <- form.model::form_definition(model)
   plan <- create_validation_plan(model)
   ids <- vapply(plan$rules, function(rule) rule$id, character(1))
-  expect_true(all(c("sheet/Cover/present", "field/Observations.unit/enum",
-                    "field/Observations.unit/required_field",
-                    "field/Observations.id/unique", "field/Observations.site/reference") %in% ids))
+  expect_true(all(c("Cover/sheet_present", "Observations/unit/enum",
+                    "Observations/unit/required_field",
+                    "Observations/id/unique", "Observations/site/reference") %in% ids))
   expect_false(anyDuplicated(ids) > 0L)
-  expect_identical(plan$rules[[match("field/Observations.site/reference", ids)]]$severity, "warning")
+  expect_identical(plan$rules[[match("Observations/site/reference", ids)]]$severity, "warning")
   expect_identical(form.model::form_definition(model), before)
   expect_identical(ids, vapply(create_validation_plan(model)$rules, function(rule) rule$id, character(1)))
 })
@@ -22,7 +22,7 @@ test_that("unsupported declarations and rule collisions fail explicitly", {
   model <- fixture_model()
   model$sheets <- d$sheets
   expect_error(create_validation_plan(model), "unsupported property")
-  duplicate <- create_validation_rule("field/Observations.id/type", function(...) NULL)
+  duplicate <- create_validation_rule("Observations/id/type_string", function(...) NULL)
   expect_error(create_validation_plan(fixture_model(), list(duplicate)), "Duplicate rule IDs")
   expect_error(create_validation_plan(fixture_model(), list(list(id = "fake"))), "validation_rule")
 })

@@ -17,7 +17,7 @@ sequence_model <- function(type = "string", start = 1L) {
 # @param result Completed validation result.
 # @return Sequence finding rows with physical positions and expected numbers.
 sequence_findings <- function(result) {
-  result$findings[result$findings$rule_id == "field/Items.item/sequence", , drop = FALSE]
+  result$findings[result$findings$rule_id == "Items/item/sequence", , drop = FALSE]
 }
 
 test_that("sequence follows worksheet order and rejects gaps and reversed values", {
@@ -52,8 +52,8 @@ test_that("invalid sequence values keep their row positions without cascading fi
   result <- validate_data(create_validation_plan(sequence_model()), list(Items = data))
   expect_true(result$complete)
   expect_equal(nrow(sequence_findings(result)), 0L)
-  expect_true(all(c("field/Items.item/pattern", "field/Items.item/mandatory",
-    "field/Items.item/type", "field/Items.batch/mandatory") %in% result$findings$rule_id))
+  expect_true(all(c("Items/item/pattern", "Items/item/mandatory",
+    "Items/item/type_string", "Items/batch/mandatory") %in% result$findings$rule_id))
 })
 
 test_that("integer sequences support another start and empty tables", {

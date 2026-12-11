@@ -19,7 +19,7 @@ test_that('a survey batch freezes inputs and prepares reports from saved results
   saved <- readRDS(file.path(plan$directory, plan$files$result[[1]]))$result
   expect_true(saved$structure_passed)
   expect_true(saved$complete)
-  expect_true('field/Samples.sample_no/mandatory' %in% saved$findings$rule_id)
+  expect_true('Samples/sample_no/mandatory' %in% saved$findings$rule_id)
   reports <- write_validation_batch_reports(plan)
   expect_true(dir.exists(reports))
   publication <- prepare_validation_batch_publication(plan, comment = 'Survey batch')
@@ -84,7 +84,7 @@ test_that("two validation workers save each workbook's own result", {
     expect_identical(saved$result$source, filenames[i])
     expect_identical(saved$input_sha256, form.model::compute_file_sha256(paths[i]))
     expect_identical(saved$result$status, outcome$status)
-    expect_identical("field/Values.value/type" %in% saved$result$findings$rule_id, i == 2L)
+    expect_identical("Values/value/type_integer" %in% saved$result$findings$rule_id, i == 2L)
   }
 })
 
@@ -161,7 +161,12 @@ test_that("publication rejects altered reports and stale validation results", {
   validate_batch(plan)
   reports <- write_validation_batch_reports(plan)
   summary <- file.path(reports, plan$files$relative, "summary.csv")
-  original <- form.model::compute_file_sha256(summary)
+  read_summary <- function(path) {
+    data <- utils::read.csv(path, fileEncoding = "UTF-8-BOM")
+    data$generated_at <- NULL
+    data
+  }
+  original <- read_summary(summary)
   writeLines("edited report", summary)
   output <- file.path(root, "public")
   expect_error(prepare_validation_batch_publication(plan, output = output),
@@ -169,7 +174,7 @@ test_that("publication rejects altered reports and stale validation results", {
   expect_false(file.exists(output))
 
   write_validation_batch_reports(plan, overwrite = TRUE)
-  expect_identical(form.model::compute_file_sha256(summary), original)
+  expect_identical(read_summary(summary), original)
   prepare_validation_batch_publication(plan, output = output)
   expect_true(file.exists(file.path(output, "index.html")))
   expect_error(prepare_validation_batch_publication(plan, output = output),

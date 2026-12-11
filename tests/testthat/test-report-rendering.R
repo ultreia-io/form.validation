@@ -9,7 +9,7 @@ test_that("report grouping matches single-input summaries without losing details
   expect_identical(vapply(report$sheets, `[[`, character(1), "name"), c("Cover", "Observations"))
   expect_identical(names(report$sheets[[1]]$summary), c("severity", "stage", "meta_name", "meta_value", "message"))
   expect_equal(nrow(report$sheets[[1]]$details), 1L)
-  expect_identical(report$sheets[[1]]$details$stage, "Field")
+  expect_identical(report$sheets[[1]]$details$stage, "Content")
   expect_identical(report$sheets[[2]]$summary$count, c(1L, 2L))
   expect_identical(report$sheets[[2]]$details$row, c(NA_integer_, 1L, 2L))
   expect_identical(report$sheets[[2]]$summary$column_name, c(NA_character_, "amount"))
@@ -73,7 +73,7 @@ test_that("summary grouping retains stage and messages include fixed-cell defect
     create_validation_rule("review/business", finding, "warning")))
   before <- result
   report <- prepare_validation_report_data(result, fixture_model())
-  expect_identical(report$sheets[[1]]$summary$stage, c("Structure", "Field", "Field"))
+  expect_identical(report$sheets[[1]]$summary$stage, c("Structure", "Content", "Content"))
   expect_identical(report$sheets[[1]]$summary$count, c(1L, 1L, 1L))
   expect_identical(names(report$sheets[[1]]$details)[1:2], c("severity", "stage"))
   expect_identical(result, before)

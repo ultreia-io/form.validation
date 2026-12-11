@@ -81,7 +81,7 @@ test_that("workbook validation can use raw values and skips conversion after str
                            reader = function(path, timed) list(Values = data.frame(value = "42")),
                            log = function(...) NULL)
   expect_true(raw$structure_passed)
-  expect_true("field/Values.value/type" %in% raw$findings$rule_id)
+  expect_true("Values/value/type_integer" %in% raw$findings$rule_id)
 
   messages <- character()
   wrong_sheet <- validate_workbook("values.xlsx", plan,

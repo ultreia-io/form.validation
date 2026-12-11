@@ -7,7 +7,7 @@
 comparison_value(x, type)
 }
 \arguments{
-\item{x}{A scalar already accepted by \code{\link[=value_type]{value_type()}}.}
+\item{x}{A scalar already accepted by the field type predicate.}
 
 \item{type}{Declared type.}
 }

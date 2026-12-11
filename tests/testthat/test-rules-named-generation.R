@@ -9,12 +9,12 @@ test_that("named generation preserves paths and reads the form family", {
   paths <- write_named_validation_rules("survey", directory, version = "1", lookup_configuration = configuration)
   expect_identical(basename(paths), "survey-generated-validation.yaml")
   plan <- load_named_validation_plan("survey", directory, lookup_configuration = configuration)
-  expect_named(read_rules_yaml(paths)$stages, c("structure", "fields"))
-  for (stage in c("structure", "fields")) {
+  expect_named(read_rules_yaml(paths)$stages, c("structure", "content"))
+  for (stage in c("structure", "content")) {
     rules <- Filter(function(rule) rule$stage == stage && !is.null(rule$sheet), plan$rules)
     blocks <- rle(vapply(rules, `[[`, character(1), "sheet"))
     expect_identical(blocks$values, names(form.model::get_form_sheets(plan$model)))
-    if (stage == "fields") {
+    if (stage == "content") {
       first <- rules[cumsum(c(1L, head(blocks$lengths, -1L)))]
       for (rule in first) if (plan$sheets[[rule$sheet]]$layout$kind == "table")
         expect_identical(rule$kind, "row_count")
@@ -28,9 +28,9 @@ test_that("named generation preserves paths and reads the form family", {
   expect_error(load_named_validation_plan("survey", directory, lookup_configuration = configuration), "Missing custom check")
   callbacks <- new.env(parent = baseenv())
   sys.source(system.file("examples/survey/business.R", package = "form.validation"), callbacks)
-  checks <- list(total_count = callbacks$total_count)
+  checks <- list(rule_content_total_count = callbacks$rule_content_total_count)
   plan <- load_named_validation_plan("survey", directory, checks, lookup_configuration = configuration)
-  expect_identical(tail(vapply(plan$rules, `[[`, character(1), "id"), 1), "business/total_count")
+  expect_identical(tail(vapply(plan$rules, `[[`, character(1), "id"), 1), "Observations/total_count")
   before <- readLines(business)
   write_named_validation_rules("survey", directory, version = "1", overwrite = TRUE, lookup_configuration = configuration)
   expect_identical(readLines(business), before)

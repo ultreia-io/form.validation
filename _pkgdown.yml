@@ -17,15 +17,21 @@ reference:
     contents: [prepare_validation_lookups]
   - title: Custom rules
     contents: [create_validation_rule, create_validation_finding, create_validation_findings, signal_validation_incomplete]
+  - title: Generated validation rules
+    desc: Internal callbacks executed by the validation engine.
+  - subtitle: Structure stage
+    contents: starts_with("rule_structure_", internal = TRUE)
+  - subtitle: Content stage
+    contents: starts_with("rule_content_", internal = TRUE)
 articles:
   - title: Guides
     contents:
       - form.validation
       - rules-authoring
+      - write-business-rule
       - downstream-packages
   - title: Docs
     contents:
-      - validation-specification
       - validation-reports
 
 home:
@@ -52,7 +58,7 @@ navbar:
         - text: Terminology
           href: terminology.html
         - text: Validation specification
-          href: articles/validation-specification.html
+          href: validation-specification.html
         - text: Validation reports
           href: articles/validation-reports.html
     guides:
@@ -62,6 +68,8 @@ navbar:
           href: articles/form.validation.html
         - text: Authoring validation rules
           href: articles/rules-authoring.html
+        - text: Write a rule for two fields
+          href: articles/write-business-rule.html
         - text: Using validation in your package
           href: articles/downstream-packages.html
     reference:
@@ -90,3 +98,6 @@ footer:
     company: "[ultreia.io](https://ultreia.io/)"
     copyright: "· © 2026"
     license: "· [License: LGPL-2.1](https://ultreia-io.github.io/form.validation/LICENSE)"
+
+redirects:
+  - [articles/validation-specification.html, validation-specification.html]

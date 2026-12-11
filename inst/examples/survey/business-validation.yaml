@@ -2,5 +2,10 @@ schema_version: 1.0.0
 rules_version: '1'
 model: {id: survey, version: '1.0.0'}
 stages:
-  fields:
-    business/total_count: {severity: warning, description: Check the total count across observations., maximum: 1000}
+  content:
+    Observations/total_count:
+      severity: warning
+      description: Check the total count across observations.
+      inputs:
+        count: Observations.count
+      maximum: 1000

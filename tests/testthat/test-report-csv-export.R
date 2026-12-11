@@ -42,7 +42,7 @@ test_that("CSV preserves values and combines validation and execution problems",
   expect_identical(summary$errors, "1")
   expect_identical(summary$incomplete, "1")
   expect_identical(summary$failed, "1")
-  details <- details[details$rule_id != "sheet/Observations/row_count", ]
+  details <- details[details$rule_id != "Observations/row_count", ]
   expect_identical(details$kind, c("validation", "validation", "incomplete", "failed"))
   expect_identical(details$value[[2]], "001")
   expect_identical(details$message[[2]], 'Review "é", please\nnext line')
@@ -89,4 +89,12 @@ test_that("prepared exports retain findings and add report metadata", {
   expect_identical(summary$generated_at, report$generated_at)
   repeated <- write_validation_results_csv(report, file.path(directory, "repeated"))
   expect_identical(unname(tools::md5sum(shared)), unname(tools::md5sum(repeated)))
+})
+
+test_that("CSV export rejects a directory in place of an output file before writing", {
+  directory <- withr::local_tempdir()
+  dir.create(file.path(directory, "findings.csv"))
+  expect_error(write_validation_results_csv(validate_fixture(), directory, overwrite = TRUE),
+               "CSV output path is a directory")
+  expect_false(file.exists(file.path(directory, "summary.csv")))
 })

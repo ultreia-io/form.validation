@@ -9,7 +9,7 @@ test_that("row counts include blank lines in the supplied table", {
     data
   })
   expect_true(result$valid)
-  expect_identical(result$findings$rule_id, "sheet/Values/row_count")
+  expect_identical(result$findings$rule_id, "Values/row_count")
   expect_identical(result$findings$severity, "info")
   expect_identical(result$findings$value[[1]], 5L)
   expect_identical(result$findings$row, NA_integer_)

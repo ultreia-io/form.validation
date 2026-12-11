@@ -3,17 +3,17 @@ test_that("generated validation files are compact and round-trip the plan", {
   on.exit(unlink(dirname(paths[[1L]]), recursive = TRUE))
   document <- read_rules_yaml(paths)
   expect_named(document, c("schema_version", "rules_version", "model", "stages"))
-  expect_identical(document$stages$structure[["sheet/Cover/position"]], 1L)
+  expect_identical(document$stages$structure[["Cover/sheet_position"]], 1L)
   lines <- readLines(paths)
   expect_false(any(!nzchar(trimws(lines))))
   headers <- trimws(grep("# Sheet ", lines, value = TRUE))
   expect_length(headers, 4L)
   expect_identical(headers[1:2], c("# Sheet Cover (4 errors, 0 warnings, 0 info)",
     "# Sheet Observations (3 errors, 0 warnings, 0 info)"))
-  fields <- document$stages$fields
-  expect_identical(fields[["field/Observations.amount/minimum"]], 0)
-  expect_identical(fields[["field/Observations.site/reference"]], list(value = list(id = "code_lists/sites/code", matching = "exact"), severity = "warning"))
-  expect_identical(fields[["field/Observations.unit/enum"]], list("cm", "m"))
+  fields <- document$stages$content
+  expect_identical(fields[["Observations/amount/minimum"]], 0)
+  expect_identical(fields[["Observations/site/reference"]], list(value = list(id = "code_lists/sites/code", matching = "exact"), severity = "warning"))
+  expect_identical(fields[["Observations/unit/enum"]], list("cm", "m"))
   plan <- read_validation_plan_from_rulesets(paths, fixture_model())
   actual <- validate_data(plan, fixture_data(), fixture_references())
   expected <- validate_data(create_validation_plan(fixture_model()), fixture_data(), fixture_references())
@@ -22,15 +22,41 @@ test_that("generated validation files are compact and round-trip the plan", {
   expect_identical(actual$rules_version, "1")
 })
 
+test_that("parameterless generated rules use empty mappings or just severity", {
+  paths <- rule_paths()
+  on.exit(unlink(dirname(paths[[1L]]), recursive = TRUE))
+  document <- read_rules_yaml(paths)
+  expect_identical(document$stages$structure[["Cover/sheet_present"]],
+    stats::setNames(list(), character()))
+  expect_identical(names(document$stages$content[["Observations/row_count"]]), "severity")
+  expect_named(document$stages$content[["Observations/amount/type_number"]], character())
+  expect_named(document$stages$content[["Observations/id/unique"]], character())
+
+  for (value in c("true", "false", "[]", "null", "{value: 1}")) {
+    lines <- sub("    Observations/amount/type_number: {}", paste0("    Observations/amount/type_number: ", value),
+      readLines(paths), fixed = TRUE)
+    file <- tempfile(fileext = ".yaml")
+    writeLines(lines, file)
+    expect_error(read_validation_plan_from_rulesets(file, fixture_model()), "takes no value", fixed = TRUE)
+    unlink(file)
+  }
+  change_rules(paths, function(d) {
+    d$stages$content[["Observations/amount/minimum"]] <- list(severity = "warning")
+    d
+  })
+  expect_error(read_validation_plan_from_rulesets(paths, fixture_model()),
+    "generated rule requires a value: Observations/amount/minimum", fixed = TRUE)
+})
+
 test_that("regeneration uses the current model's enum case setting", {
   directory <- withr::local_tempdir()
   generated <- file.path(directory, "generated.yaml")
-  id <- "field/Values.value/enum"
+  id <- "Values/value/enum"
   values <- list("kW", "hp")
   data <- list(Values = data.frame(value = c("kW", "KW")))
   strict <- field_model("string", list(enum = list(values = values, ignore_case = FALSE)))
   write_validation_rules(strict, generated)
-  expect_identical(read_rules_yaml(generated)$stages$fields[[id]]$ignore_case, FALSE)
+  expect_identical(read_rules_yaml(generated)$stages$content[[id]]$ignore_case, FALSE)
   loaded <- read_validation_plan_from_rulesets(generated, strict)
   expect_identical(declared_findings(validate_data(loaded, data))$row, 2L)
 
@@ -41,13 +67,13 @@ test_that("regeneration uses the current model's enum case setting", {
   fresh <- file.path(directory, "fresh.yaml")
   write_validation_rules(default, fresh)
   expect_identical(readLines(generated), readLines(fresh))
-  expect_identical(read_rules_yaml(generated)$stages$fields[[id]], values)
+  expect_identical(read_rules_yaml(generated)$stages$content[[id]], values)
   loaded <- read_validation_plan_from_rulesets(generated, default)
   expect_identical(loaded$rules, create_validation_plan(default)$rules)
   expect_true(validate_data(loaded, data)$valid)
 
   change_rules(generated, function(document) {
-    document$stages$fields[[id]] <- list(value = values, ignore_case = TRUE)
+    document$stages$content[[id]] <- list(value = values, ignore_case = TRUE)
     document
   })
   loaded <- read_validation_plan_from_rulesets(generated, default)
@@ -57,7 +83,7 @@ test_that("regeneration uses the current model's enum case setting", {
 test_that("generated reference case settings follow the resolved catalogue", {
   directory <- withr::local_tempdir()
   paths <- file.path(directory, "generated.yaml")
-  id <- "field/Observations.site/reference"
+  id <- "Observations/site/reference"
   configuration <- read_upstream_catalogues()
   configuration$catalogues$code_lists$tables$sites <- list(code = list(
     matching = "exact", ignore_case = FALSE))
@@ -68,14 +94,14 @@ test_that("generated reference case settings follow the resolved catalogue", {
   data$Observations$site[1L] <- "NORTH"
 
   write_validation_rules(strict, paths)
-  expect_identical(read_rules_yaml(paths)$stages$fields[[id]]$ignore_case, FALSE)
+  expect_identical(read_rules_yaml(paths)$stages$content[[id]]$ignore_case, FALSE)
   loaded <- read_validation_plan_from_rulesets(paths, strict)
   expect_identical(loaded$rules, create_validation_plan(strict)$rules)
   expect_identical(declared_findings(validate_data(loaded, data, fixture_references()))$rule_id, id)
 
   expect_identical(declared_findings(validate_data(read_validation_plan_from_rulesets(paths, default), data, fixture_references()))$rule_id, id)
   write_validation_rules(default, paths, overwrite = TRUE)
-  expect_null(read_rules_yaml(paths)$stages$fields[[id]]$ignore_case)
+  expect_null(read_rules_yaml(paths)$stages$content[[id]]$ignore_case)
   expect_true(validate_data(read_validation_plan_from_rulesets(paths, default), data, fixture_references())$valid)
   loaded <- read_validation_plan_from_rulesets(paths, default)
   expect_identical(loaded$rules, create_validation_plan(default)$rules)
@@ -88,21 +114,21 @@ test_that("compact business rules receive explicit values and defaults", {
   business <- business_path()
   on.exit(unlink(business), add = TRUE)
   plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(),
-    checks = list(total_amount = limit_check))
+    checks = list(rule_content_total_amount = limit_check))
   data <- fixture_data()
   data$Observations$amount[[1L]] <- 11
   result <- validate_data(plan, data, fixture_references(),
     config = list(custom = list(caller = "test")))
-  expect_identical(declared_findings(result)$rule_id, "business/total_amount")
+  expect_identical(declared_findings(result)$rule_id, "Observations/total_amount")
   expect_identical(declared_findings(result)$severity, "warning")
   expect_equal(declared_findings(result)$expected[[1L]], 10)
 
   document <- form.validation:::read_rules_yaml(business)
-  document$stages$fields[[1L]]$severity <- NULL
-  document$stages$fields[[1L]]$description <- NULL
+  document$stages$content[[1L]]$severity <- NULL
+  document$stages$content[[1L]]$description <- NULL
   yaml::write_yaml(document, business)
   defaulted <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(),
-    checks = list(total_amount = limit_check))
+    checks = list(rule_content_total_amount = limit_check))
   rule <- tail(defaulted$rules, 1L)[[1L]]
   expect_identical(rule$severity, "error")
   expect_identical(rule$description, rule$id)
@@ -120,12 +146,12 @@ test_that("rule files reject wrong versions, stages and stale definitions", {
   original <- form.validation:::read_rules_yaml(paths[[1L]])
   for (change in list(
     function(d) { d$schema_version <- "2"; d },
-    function(d) { d$stages$structure[["sheet/Observations/column_count"]] <- 0L; d },
-    function(d) { d$stages$structure[["sheet/Cover/present"]] <- FALSE; d },
-    function(d) { d$stages$structure[["sheet/Observations/position"]] <- 1L; d }
+    function(d) { d$stages$structure[["Observations/sheet_column_count"]] <- 0L; d },
+    function(d) { d$stages$structure[["Cover/sheet_present"]] <- FALSE; d },
+    function(d) { d$stages$structure[["Observations/sheet_position"]] <- 1L; d }
   )) {
     yaml::write_yaml(change(original), paths[[1L]])
-    expect_error(read_validation_plan_from_rulesets(paths, fixture_model()), "unsupported schema_version|positive dimension|Expected true|positions must be unique")
+    expect_error(read_validation_plan_from_rulesets(paths, fixture_model()), "unsupported schema_version|positive dimension|takes no value|positions must be unique")
   }
 })
 
@@ -137,12 +163,12 @@ test_that("generated and business files load in the supplied order", {
   plan <- read_validation_plan_from_rulesets(paths, model, checks = upstream_checks())
   expect_identical(plan$rules_version, "1")
   expect_identical(vapply(plan$rules, `[[`, character(1), "stage") |> unique(),
-                   c("structure", "fields"))
+                   c("structure", "content"))
   data <- upstream_data()
   expect_true(validate_data(plan, data, upstream_references())$valid)
   data$Observations[6:7, 2] <- list(600L, 700L)
   result <- validate_data(plan, data, upstream_references())
-  expect_identical(declared_findings(result)$rule_id, "business/total_count")
+  expect_identical(declared_findings(result)$rule_id, "Observations/total_count")
   expect_identical(declared_findings(result)$value[[1]], 1300L)
   data$Observations[[6, 2]] <- "wrong"
   result <- validate_data(plan, data, upstream_references())
@@ -150,10 +176,10 @@ test_that("generated and business files load in the supplied order", {
   expect_identical(declared_findings(result)$row, 6L)
   extra <- file.path(directory, "extra.yaml")
   document <- form.validation:::read_rules_yaml(paths[[2L]])
-  names(document$stages$fields) <- "extra/total_count"
+  names(document$stages$content) <- "Observations/count/total_count"
   yaml::write_yaml(document, extra)
   appended <- read_validation_plan_from_rulesets(c(paths, extra), model, checks = upstream_checks())
-  expect_identical(tail(appended$rulesets$fields, 2), c("business/total_count", "extra/total_count"))
+  expect_identical(tail(appended$rulesets$content, 2), c("Observations/total_count", "Observations/count/total_count"))
   expect_error(read_validation_plan_from_rulesets(rev(paths), model, checks = upstream_checks()), "first ruleset")
 })
 
@@ -184,14 +210,14 @@ test_that("changed model values require regenerating the concrete rules", {
   data <- fixture_data()
   data$Observations$amount[[1L]] <- 0
   expect_identical(declared_findings(validate_data(plan, data, fixture_references()))$rule_id,
-                   "field/Observations.amount/minimum")
+                   "Observations/amount/minimum")
 })
 
 test_that("loading executes exactly the saved rules without calling the generator", {
   paths <- rule_paths()
   on.exit(unlink(dirname(paths[[1L]]), recursive = TRUE))
   change_rules(paths, function(document) {
-    document$stages$fields <- list("field/Observations.amount/minimum" = list(value = 5, severity = "warning"))
+    document$stages$content <- list("Observations/amount/minimum" = list(value = 5, severity = "warning"))
     document
   })
   local_mocked_bindings(create_validation_plan = function(...) stop("unexpected generation"))
@@ -199,10 +225,10 @@ test_that("loading executes exactly the saved rules without calling the generato
   data <- fixture_data()
   result <- validate_data(plan, data)
   findings <- declared_findings(result)
-  expect_identical(findings$rule_id, "field/Observations.amount/minimum")
+  expect_identical(findings$rule_id, "Observations/amount/minimum")
   expect_identical(findings$severity, "warning")
   expect_identical(findings$row, 1L)
-  expect_identical(plan$rulesets$fields, "field/Observations.amount/minimum")
+  expect_identical(plan$rulesets$content, "Observations/amount/minimum")
 })
 
 test_that("the model locates the cell and the saved YAML decides what to check", {
@@ -216,11 +242,11 @@ test_that("the model locates the cell and the saved YAML decides what to check",
   data <- fixture_data()
   data$Cover <- matrix(list("old position", NA, NA, 12), nrow = 2)
   findings <- declared_findings(validate_data(plan, data, fixture_references()))
-  expect_identical(findings$rule_id, "field/Cover.title/type")
+  expect_identical(findings$rule_id, "Cover/title/type_string")
   expect_equal(c(findings$row, findings$column), c(2, 2))
   data$Cover[[2, 2]] <- NA
   findings <- declared_findings(validate_data(plan, data, fixture_references()))
-  expect_identical(findings$rule_id, "field/Cover.title/mandatory")
+  expect_identical(findings$rule_id, "Cover/title/mandatory")
 })
 
 test_that("compact parameters preserve quoted text and numeric values", {
@@ -246,27 +272,94 @@ test_that("business IDs bind the callback and field without duplicate properties
   business <- business_path()
   on.exit(unlink(business), add = TRUE)
   document <- form.validation:::read_rules_yaml(business)
-  names(document$stages$fields) <- "business/Observations.amount/inspect_amount"
+  names(document$stages$content) <- "Observations/amount/inspect_amount"
   yaml::write_yaml(document, business)
   seen <- NULL
-  inspect <- function(model, data, references, config) { seen <<- config$rule; NULL }
-  plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(inspect_amount = inspect))
+  inspect <- function(inputs, context, parameters) { seen <<- parameters; NULL }
+  plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(rule_content_inspect_amount = inspect))
   validate_data(plan, fixture_data(), fixture_references())
+  expect_identical(seen$sheet, "Observations")
   expect_identical(seen$field, "Observations.amount")
   expect_equal(seen$maximum, 10)
   expect_false("check" %in% names(seen))
-  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model()), "Missing custom check: inspect_amount")
-  for (property in c("check", "field")) {
-    changed <- document; changed$stages$fields[[1L]][[property]] <- "duplicate"
+  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model()), "Missing custom check: rule_content_inspect_amount")
+  for (property in c("check", "sheet", "field")) {
+    changed <- document; changed$stages$content[[1L]][[property]] <- "duplicate"
     yaml::write_yaml(changed, business)
     expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model()), "belong in the rule ID")
   }
-  names(document$stages$fields) <- "business/Observations.absent/inspect_amount"
+  names(document$stages$content) <- "Observations/absent/inspect_amount"
   yaml::write_yaml(document, business)
-  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(inspect_amount = inspect)), "Unknown business-rule field")
-  names(document$stages$fields) <- "field/Observations.id/type"
+  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(rule_content_inspect_amount = inspect)), "Unknown business-rule field")
+  names(document$stages$content) <- "Absent/inspect_amount"
   yaml::write_yaml(document, business)
-  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(type = inspect)), "Duplicate rule IDs")
+  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model()),
+    "Unknown business-rule sheet: Absent", fixed = TRUE)
+  names(document$stages$content) <- "business/inspect_amount"
+  yaml::write_yaml(document, business)
+  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model()),
+    "Unknown business-rule sheet: business", fixed = TRUE)
+  names(document$stages$content) <- "Observations/id/type_string"
+  yaml::write_yaml(document, business)
+  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(rule_content_type_string = inspect)), "Duplicate rule IDs")
+})
+
+test_that("business callback signatures are checked when the YAML plan is loaded", {
+  generated <- rule_paths()
+  on.exit(unlink(dirname(generated), recursive = TRUE))
+  business <- business_path()
+  on.exit(unlink(business), add = TRUE)
+  paths <- c(generated, business)
+  model <- fixture_model()
+
+  expect_error(read_validation_plan_from_rulesets(paths, model,
+    checks = list(rule_content_total_amount = function(inputs, parameters) NULL)),
+    "Invalid callback signature: rule_content_total_amount (Observations/total_amount). Missing arguments: context",
+    fixed = TRUE)
+  expect_error(read_validation_plan_from_rulesets(paths, model,
+    checks = list(rule_content_total_amount = function() NULL)),
+    "Missing arguments: inputs, context, parameters", fixed = TRUE)
+
+  expect_error(read_validation_plan_from_rulesets(paths, model,
+    checks = list(rule_content_total_amount = function(inputs, ...) NULL)),
+    "'...' is not allowed. Missing arguments: context, parameters", fixed = TRUE)
+  expect_error(read_validation_plan_from_rulesets(paths, model,
+    checks = list(rule_content_total_amount = function(inputs, context, parameters, ...) NULL)),
+    "Invalid callback signature: rule_content_total_amount (Observations/total_amount). '...' is not allowed.",
+    fixed = TRUE)
+
+  rule_content_total_amount <- function(inputs, context, parameters) NULL
+  plan <- read_validation_plan_from_rulesets(paths, model,
+    checks = list(rule_content_total_amount = rule_content_total_amount))
+  result <- validate_data(plan, fixture_data(), fixture_references())
+  expect_identical(tail(result$execution$status, 1L), "completed")
+})
+
+test_that("business rules resolve multiple named fields to their physical coordinates", {
+  paths <- rule_paths()
+  on.exit(unlink(dirname(paths[[1L]]), recursive = TRUE))
+  business <- business_path()
+  on.exit(unlink(business), add = TRUE)
+  set_inputs <- function(document, site) {
+    document$stages$content[["Observations/total_amount"]]$inputs <-
+      list(amount = "Observations.amount", site = site)
+    document
+  }
+  rule_content_total_amount <- function(inputs, context, parameters) {
+    expect_named(inputs, c("amount", "site"))
+    expect_identical(inputs$amount$rows, inputs$site$rows)
+    expect_identical(inputs$site$field, "Observations.site")
+    expect_equal(parameters$maximum, 10)
+    NULL
+  }
+  checks <- list(rule_content_total_amount = rule_content_total_amount)
+  change_rules(business, function(d) set_inputs(d, "Observations.site"))
+  plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), checks)
+  result <- validate_data(plan, fixture_data(), fixture_references())
+  expect_identical(tail(result$execution$status, 1L), "completed")
+  change_rules(business, function(d) set_inputs(d, "Observations.absent"))
+  expect_error(read_validation_plan_from_rulesets(c(paths, business), fixture_model(), checks),
+    "Unknown business-rule input field: Observations.absent", fixed = TRUE)
 })
 
 test_that("rule generation rejects a declared sheet without fields", {
@@ -289,10 +382,10 @@ test_that("business shortcuts preserve values and parameterless mappings", {
   examples <- c('"01"', 'false', '0', 'null', '[]', '[cm, null]', '{value: {code: x}}', '{}')
   values <- list("01", FALSE, 0L, NULL, list(), list("cm", NULL), list(code = "x"), NULL)
   seen <- NULL
-  inspect <- function(model, data, references, config) { seen <<- config$rule; NULL }
+  inspect <- function(inputs, context, parameters) { seen <<- parameters; NULL }
   for (i in seq_along(examples)) {
-    writeLines(c(header, "stages:", "  fields:", paste0("    business/inspect: ", examples[[i]])), business)
-    plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(inspect = inspect))
+    writeLines(c(header, "stages:", "  content:", paste0("    Observations/inspect: ", examples[[i]])), business)
+    plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(rule_content_inspect = inspect))
     validate_data(plan, fixture_data(), fixture_references())
     expect_identical(seen$value, values[[i]])
     expect_identical("value" %in% names(seen), examples[[i]] != "{}")
@@ -309,7 +402,7 @@ test_that("fixed-cell addresses come from the model and column checks from YAML"
   write_validation_rules(model, paths, overwrite = TRUE)
   document <- form.validation:::read_rules_yaml(paths[[1L]])
   expect_null(document$sheets)
-  expect_identical(document$stages$structure[["sheet/Cover/minimum_row_count"]], 3L)
+  expect_identical(document$stages$structure[["Cover/sheet_minimum_row_count"]], 3L)
   plan <- read_validation_plan_from_rulesets(paths, model)
   for (rows in c(3L, 4L)) {
     data <- fixture_data(); data$Cover <- matrix("Title", rows, 2)
@@ -318,12 +411,12 @@ test_that("fixed-cell addresses come from the model and column checks from YAML"
   data$Cover <- data$Cover[1:2, , drop = FALSE]
   result <- validate_data(plan, data, fixture_references())
   expect_false(result$structure_passed)
-  expect_identical(result$findings$rule_id, "sheet/Cover/minimum_row_count")
+  expect_identical(result$findings$rule_id, "Cover/sheet_minimum_row_count")
   data$Cover <- matrix("Title", 3, 2)
-  change_rules(paths[[1L]], function(d) { d$stages$structure[["sheet/Observations/column_count"]] <- 5L; d })
+  change_rules(paths[[1L]], function(d) { d$stages$structure[["Observations/sheet_column_count"]] <- 5L; d })
   result <- validate_data(read_validation_plan_from_rulesets(paths, model), data, fixture_references())
   expect_false(result$structure_passed)
-  expect_identical(result$findings$rule_id, "sheet/Observations/column_count")
+  expect_identical(result$findings$rule_id, "Observations/sheet_column_count")
 })
 
 test_that("structure YAML binds explicit callbacks and survives regeneration", {
@@ -332,26 +425,46 @@ test_that("structure YAML binds explicit callbacks and survives regeneration", {
   business <- business_path()
   on.exit(unlink(business), add = TRUE)
   change_rules(business, function(d) {
-    d$stages$structure <- list("workbook/check_structure" = list())
+    d$stages$structure <- list("Cover/check_structure" = list())
     d
   })
   before <- readLines(business)
   write_validation_rules(fixture_model(), paths, "1", overwrite = TRUE)
   expect_identical(readLines(business), before)
   invoked <- FALSE
-  checks <- list(check_structure = function(...) create_validation_finding("Blocked"),
-    total_amount = function(...) { invoked <<- TRUE; NULL })
+  checks <- list(
+    rule_structure_check_structure = function(inputs, context, parameters) create_validation_finding("Blocked"),
+    rule_content_total_amount = function(inputs, context, parameters) { invoked <<- TRUE; NULL }
+  )
   plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), checks)
   result <- validate_data(plan, fixture_data())
   expect_false(invoked)
   expect_false(result$structure_passed)
-  expect_true(all(result$execution$status[result$execution$stage == "fields"] == "skipped"))
+  expect_true(all(result$execution$status[result$execution$stage == "content"] == "skipped"))
 })
 
 test_that("each ruleset requires stages", {
   directory <- withr::local_tempdir()
   generated <- file.path(directory, "generated.yaml")
   yaml::write_yaml(list(schema_version = "1.0.0", rules_version = "1",
-    model = list(id = "fixture", version = "1"), stage = "fields", rules = list()), generated)
+    model = list(id = "fixture", version = "1"), stage = "content", rules = list()), generated)
   expect_error(read_validation_plan_from_rulesets(generated, fixture_model()), "expected keys")
+})
+
+test_that("generation preserves business files and loading rejects mixed rule versions", {
+  directory <- withr::local_tempdir()
+  model <- fixture_model()
+  generated <- file.path(directory, "generated.yaml")
+  write_validation_rules(model, generated, version = "2")
+  business <- business_path()
+  on.exit(unlink(business))
+  original <- readLines(business)
+  expect_error(write_validation_rules(model, business, overwrite = TRUE),
+               "Only a generated ruleset can be replaced")
+  expect_identical(readLines(business), original)
+  expect_error(read_validation_plan_from_rulesets(c(generated, business), model),
+               "Different rules_version values")
+  expect_error(read_validation_plan_from_rulesets(character(), model), "explicit YAML filenames")
+  expect_error(read_validation_plan_from_rulesets(generated, model, checks = list(total = 1)),
+               "checks must contain functions")
 })

@@ -54,11 +54,11 @@ format_csv_value <- function(value) {
 }
 
 #' Translate execution stages into report labels
-#' @param stage Character stage codes: `structure`, `fields`, or `business`.
+#' @param stage Character stage codes: `structure` or `content`.
 #' @return Unnamed labels in input order; unknown or missing codes return `NA`.
 #' @keywords internal
 report_stage_labels <- function(stage) {
-  unname(c(structure = "Structure", fields = "Field", business = "Business")[stage])
+  unname(c(structure = "Structure", content = "Content")[stage])
 }
 
 #' Prepare counts for HTML cards

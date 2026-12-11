@@ -9,7 +9,7 @@ vignette: >
 
 This guide shows how to validate an Excel submission from your own R package.
 
-It uses the survey files and `total_count` callback from [Authoring validation rules](rules-authoring.html).
+It uses the survey files and `rule_content_total_count()` callback from [Authoring validation rules](rules-authoring.html).
 
 ## 1. Add dependencies and resources
 
@@ -47,7 +47,11 @@ reference_preparation <- form.model::prepare_form_catalogue_lookups(
   form_model_definition, catalogue_configuration)
 ```
 
-Preparation retains catalogue file paths and checksums for evidence reports.
+Save the prepared catalogues once for the forms that use these lookups.
+
+```r
+form.model::write_catalogues(reference_preparation$references, "survey-catalogues.rds")
+```
 
 ## 3. Load the validation plan
 
@@ -58,19 +62,25 @@ Register the callback defined in `R/checks.R`:
 validation_plan <- form.validation::load_named_validation_plan(
   "survey", validation_directory,
   model = reference_preparation$model,
-  checks = list(total_count = total_count))
+  checks = list(rule_content_total_count = rule_content_total_count))
 ```
 
 You can reuse this plan for submissions using the same form and rules.
 
 ## 4. Validate a submission
 
+Read the prepared records for this run.
+
+```r
+survey_catalogues <- readRDS("survey-catalogues.rds")
+```
+
 ```r
 # Read the submitted form while preserving Excel cell positions.
 submission_data <- form.validation::read_workbook_cells("submission.xlsx")
 # Execute validation using the prepared rules and reference values.
 validation_result <- form.validation::validate_data(
-  validation_plan, submission_data, reference_preparation$references, source = "submission.xlsx"
+  validation_plan, submission_data, survey_catalogues, source = "submission.xlsx"
 )
 ```
 
@@ -92,7 +102,7 @@ If your application accepts values such as numeric text or textual booleans, use
 ```r
 # Execute validation using the prepared rules and reference values.
 validation_result <- form.validation::validate_data(
-  validation_plan, data, reference_values, source = "submission.xlsx",
+  validation_plan, submission_data, survey_catalogues, source = "submission.xlsx",
   prepare_data = function(data) {
     form.validation::convert_form_field_values(data, validation_plan$model)
   }

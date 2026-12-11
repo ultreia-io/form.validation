@@ -66,11 +66,11 @@ upstream_data <- function() {
 upstream_checks <- function() {
   callbacks <- new.env(parent = baseenv())
   sys.source(system.file("examples/survey/business.R", package = "form.validation"), callbacks)
-  list(total_count = callbacks$total_count)
+  list(rule_content_total_count = callbacks$rule_content_total_count)
 }
 
 # Keep field/custom-rule assertions independent of automatic table observations.
 declared_findings <- function(result) {
   rows <- result$findings
-  rows[!grepl("^sheet/.+/row_count$", rows$rule_id), , drop = FALSE]
+  rows[!grepl("^[^/]+/row_count$", rows$rule_id), , drop = FALSE]
 }

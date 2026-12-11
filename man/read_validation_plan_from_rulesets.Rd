@@ -11,7 +11,7 @@ read_validation_plan_from_rulesets(paths, model, checks = list())
 
 \item{model}{In-memory form model supplying the positions of fields and the callback context.}
 
-\item{checks}{Named callback functions, keyed by the last component of each custom rule ID.}
+\item{checks}{Named callback functions, named \verb{rule_<stage>_<control>} using the last component of each custom rule ID.}
 }
 \value{
 A \code{validation_plan} for \code{\link[=validate_data]{validate_data()}}.
@@ -22,10 +22,13 @@ Read a validation plan from explicit rule files
 \details{
 Reads the saved structure and ordered rules. The model locates fields.
 The YAML supplies the checks and their parameters.
-Structural and business files may declare callbacks as \verb{namespace/[field/]callback}.
-Parameters reach callbacks through \code{config$rule}, including the optional field ID.
+Business rule IDs use \verb{<sheet_name>/<control>} or \verb{<sheet_name>/<field_name>/<control>}.
+Use \code{inputs} to bind named fields. Other rule values and the target
+sheet and optional field ID are passed in \code{parameters}.
 Severity defaults to \code{error}, and description to the rule ID.
-YAML is parsed as data; callbacks must be supplied explicitly.
+Supply the callbacks explicitly. Declare \code{inputs}, \code{context} and
+\code{parameters} as named arguments. The loader rejects \code{...}.
+A signature error identifies the callback, rule ID and missing arguments.
 }
 \seealso{
 \code{\link[=load_named_validation_plan]{load_named_validation_plan()}}, \code{\link[=read_validation_schema]{read_validation_schema()}}

@@ -7,7 +7,7 @@
 report_stage_labels(stage)
 }
 \arguments{
-\item{stage}{Character stage codes: \code{structure}, \code{fields}, or \code{business}.}
+\item{stage}{Character stage codes: \code{structure} or \code{content}.}
 }
 \value{
 Unnamed labels in input order; unknown or missing codes return \code{NA}.

@@ -18,7 +18,7 @@ Read the [Terminology](https://ultreia-io.github.io/form.validation/terminology.
 
 It prepares validation rules from form models and accepts explicit reference values and custom business checks.
 
-Structural checks run first. Field and business checks run only when the form structure permits them.
+The `structure` stage runs first. The `content` stage runs once the structure stage passes. Both stages can include generated and business rules.
 
 Consumers can validate an Excel form or supply worksheet data directly, then inspect findings or produce reports.
 
@@ -58,7 +58,8 @@ Follow the [Getting started guide](https://ultreia-io.github.io/form.validation/
 ## Guides
 
 - [Authoring validation rules](https://ultreia-io.github.io/form.validation/articles/rules-authoring.html)
-- [Validation specification](https://ultreia-io.github.io/form.validation/articles/validation-specification.html)
+- [Write a rule for two fields](https://ultreia-io.github.io/form.validation/articles/write-business-rule.html)
+- [Validation specification](https://ultreia-io.github.io/form.validation/validation-specification.html)
 - [Downstream package integration](https://ultreia-io.github.io/form.validation/articles/downstream-packages.html)
 - [Validation reports](https://ultreia-io.github.io/form.validation/articles/validation-reports.html)
 - [API reference](https://ultreia-io.github.io/form.validation/reference/index.html)

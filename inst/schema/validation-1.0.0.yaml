@@ -4,8 +4,8 @@ contract_version: '1.0.0'
 severities: [error, warning, info]
 ruleset:
   keys: [schema_version, rules_version, model, stages]
-  generated_stages: [structure, fields]
-  business_stages: [structure, fields]
+  generated_stages: [structure, content]
+  business_stages: [structure, content]
   stage_keys: rule_ids
 rule_shortcut:
   scalar_or_sequence: "{value: ...}"
@@ -13,26 +13,26 @@ rule_shortcut:
   empty_mapping: parameterless_rule
 generated:
   structure:
-    sheet/<sheet>/present: true
-    sheet/<sheet>/position: positive_relative_rank
-    sheet/<sheet>/minimum_row_count: minimum_rows_for_fixed_cells
-    sheet/<sheet>/minimum_column_count: minimum_columns_for_fixed_cells
-    sheet/<sheet>/column_count: exact_columns_for_table
-  fields:
-    rule_id: [field/<sheet>.<field>/<check>, sheet/<sheet>/<check>]
-    required_rule_values: [value]
+    <sheet_name>/sheet_present: {}
+    <sheet_name>/sheet_position: positive_relative_rank
+    <sheet_name>/sheet_minimum_row_count: minimum_rows_for_fixed_cells
+    <sheet_name>/sheet_minimum_column_count: minimum_columns_for_fixed_cells
+    <sheet_name>/sheet_column_count: exact_columns_for_table
+  content:
+    rule_id: [<sheet_name>/<field_name>/<check>, <sheet_name>/<check>]
+    parameterized_rule_required_values: [value]
+    parameterless_checks: [row_count, mandatory, unique, type_string, type_email, type_integer, type_number, type_latitude, type_longitude, type_boolean, type_date, type_datetime]
     optional_rule_values: [severity]
     enum_optional_rule_values: [ignore_case]
     enum_ignore_case_type: boolean
     reference_optional_rule_values: [ignore_case]
     reference_ignore_case_type: boolean
-    checks: [row_count, primary_key_unique, parent_key, unique_key, at_least_one, mandatory, required_field, type, reference, enum, minimum, maximum, maximum_field, pattern, sequence, unique]
+    checks: [row_count, primary_key_unique, parent_key, unique_key, at_least_one, mandatory, required_field, type_string, type_email, type_integer, type_number, type_latitude, type_longitude, type_boolean, type_date, type_datetime, reference, enum, minimum, maximum, maximum_field, pattern, sequence, unique]
 business:
   custom_rules:
-    rule_id: <namespace>/[<field>/]<callback>
-    forbidden_rule_values: [check]
-    optional_rule_values: [severity, description, sheet, field]
-    field_location: requires_sheet_and_no_field_in_rule_id
+    rule_id: [<sheet_name>/<field_name>/<control>, <sheet_name>/<control>]
+    forbidden_rule_values: [check, sheet, field]
+    optional_rule_values: [severity, description, inputs]
 defaults:
   severity: error
   description: rule_id

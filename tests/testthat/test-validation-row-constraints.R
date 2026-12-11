@@ -24,13 +24,13 @@ test_that("optional keys skip incomplete rows and retain all duplicate occurrenc
     config = list(blank_strings = TRUE))
   expect_true(result$complete)
   findings <- declared_findings(result)
-  expect_identical(findings$row[findings$rule_id == "sheet/Details/unique_key"], c(2L, 3L))
-  expect_identical(findings$severity[findings$rule_id == "sheet/Details/unique_key"], c("error", "error"))
+  expect_identical(findings$row[findings$rule_id == "Details/unique_key"], c(2L, 3L))
+  expect_identical(findings$severity[findings$rule_id == "Details/unique_key"], c("error", "error"))
   expect_false(any(grepl("primary_key", findings$rule_id)))
-  expect_identical(findings$row[findings$rule_id == "sheet/Details/at_least_one"], c(4L, 5L))
-  expect_identical(findings$severity[findings$rule_id == "sheet/Details/at_least_one"], c("warning", "warning"))
+  expect_identical(findings$row[findings$rule_id == "Details/at_least_one"], c(4L, 5L))
+  expect_identical(findings$severity[findings$rule_id == "Details/at_least_one"], c("warning", "warning"))
   literal_blanks <- validate_data(create_validation_plan(row_constraint_model()), row_constraint_data())
-  expect_identical(literal_blanks$findings$row[literal_blanks$findings$rule_id == "sheet/Details/at_least_one"], 4L)
+  expect_identical(literal_blanks$findings$row[literal_blanks$findings$rule_id == "Details/at_least_one"], 4L)
 })
 
 test_that("row completeness respects preparation and empty-row boundaries", {
@@ -41,13 +41,13 @@ test_that("row completeness respects preparation and empty-row boundaries", {
     grids$Details$confirmed[[5]] <- FALSE
     grids
   })
-  expect_false(any(result$findings$rule_id == "sheet/Details/at_least_one"))
+  expect_false(any(result$findings$rule_id == "Details/at_least_one"))
   empty <- validate_data(create_validation_plan(model), list(Details = data$Details[1, , drop = FALSE]))
   expect_true(empty$complete)
   expect_true(empty$valid)
   expect_false(any(grepl("unique_key|at_least_one", empty$findings$rule_id)))
   default <- validate_data(create_validation_plan(row_constraint_model(NULL)), data)
-  expect_true(all(default$findings$severity[default$findings$rule_id == "sheet/Details/at_least_one"] == "error"))
+  expect_true(all(default$findings$severity[default$findings$rule_id == "Details/at_least_one"] == "error"))
 })
 
 test_that("primary key components generate mandatory rules without mandatory declarations", {
@@ -59,10 +59,11 @@ test_that("primary key components generate mandatory rules without mandatory dec
   paths <- file.path(directory, "generated.yaml")
   write_validation_rules(model, paths, version = "1")
 
-  rules <- yaml::read_yaml(paths)$stages$fields
-  expect_identical(rules[["field/Details.id/mandatory"]], TRUE)
-  expect_identical(rules[["field/Details.parent/mandatory"]], TRUE)
-  expect_null(rules[["field/Details.category/mandatory"]])
+  rules <- yaml::read_yaml(paths)$stages$content
+  empty_mapping <- stats::setNames(list(), character())
+  expect_identical(rules[["Details/id/mandatory"]], empty_mapping)
+  expect_identical(rules[["Details/parent/mandatory"]], empty_mapping)
+  expect_null(rules[["Details/category/mandatory"]])
 
   data <- row_constraint_data()
   data$Details <- head(data$Details, 3L)
@@ -71,10 +72,10 @@ test_that("primary key components generate mandatory rules without mandatory dec
   plan <- read_validation_plan_from_rulesets(paths, model)
   result <- validate_data(plan, data)
   findings <- declared_findings(result)
-  expect_identical(findings$row[findings$rule_id == "field/Details.id/mandatory"], 2L)
-  expect_identical(findings$row[findings$rule_id == "field/Details.parent/mandatory"], 3L)
-  expect_false("sheet/Details/primary_key_present" %in% names(rules))
-  expect_false("sheet/Details/primary_key_present" %in% findings$rule_id)
+  expect_identical(findings$row[findings$rule_id == "Details/id/mandatory"], 2L)
+  expect_identical(findings$row[findings$rule_id == "Details/parent/mandatory"], 3L)
+  expect_false("Details/primary_key_present" %in% names(rules))
+  expect_false("Details/primary_key_present" %in% findings$rule_id)
   evidence <- prepare_validation_report_data(result, model)$evidence$parts$primary_key
   expect_setequal(evidence$key_fields, c("id", "parent"))
   expect_identical(evidence$problem, rep("Missing components", 2L))
@@ -85,12 +86,12 @@ test_that("primary and unique key caches remain independent", {
   data <- row_constraint_data()
   data$Details$id[2:3] <- "same"
   result <- validate_data(create_validation_plan(row_constraint_model(primary = TRUE)), data)
-  expect_identical(result$findings$row[result$findings$rule_id == "sheet/Details/primary_key_unique"], c(2L, 3L))
-  expect_identical(result$findings$row[result$findings$rule_id == "sheet/Details/unique_key"], c(2L, 3L))
+  expect_identical(result$findings$row[result$findings$rule_id == "Details/primary_key_unique"], c(2L, 3L))
+  expect_identical(result$findings$row[result$findings$rule_id == "Details/unique_key"], c(2L, 3L))
   data$Details$category[3] <- "B"
   result <- validate_data(create_validation_plan(row_constraint_model(primary = TRUE)), data)
-  expect_identical(result$findings$row[result$findings$rule_id == "sheet/Details/primary_key_unique"], c(2L, 3L))
-  expect_false(any(result$findings$rule_id == "sheet/Details/unique_key"))
+  expect_identical(result$findings$row[result$findings$rule_id == "Details/primary_key_unique"], c(2L, 3L))
+  expect_false(any(result$findings$rule_id == "Details/unique_key"))
 })
 
 test_that("optional keys ignore incorrectly typed components", {
@@ -98,8 +99,8 @@ test_that("optional keys ignore incorrectly typed components", {
   data$Details$category <- as.list(data$Details$category)
   data$Details$category[2:3] <- list(42L, 42L)
   result <- validate_data(create_validation_plan(row_constraint_model()), data)
-  expect_false(any(result$findings$rule_id == "sheet/Details/unique_key"))
-  expect_identical(result$findings$row[result$findings$rule_id == "field/Details.category/type"], c(2L, 3L))
+  expect_false(any(result$findings$rule_id == "Details/unique_key"))
+  expect_identical(result$findings$row[result$findings$rule_id == "Details/category/type_string"], c(2L, 3L))
 })
 
 test_that("row constraints retain their generated settings after the source model changes", {

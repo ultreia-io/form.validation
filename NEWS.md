@@ -1,3 +1,15 @@
+# form.validation 0.11.0
+
+* [dependencies] Require form.model 0.12.0 or later.
+* [feature] Remove support for legacy `reference_index` objects.
+* [feature] Standardize rule IDs and callback signatures for generated and business rules.
+* [feature] Use `{}` for generated rules without parameters.
+* [fix] Include conversion evidence in aggregate reports for unversioned plans.
+* [docs] Map model declarations to generated rules in the validation specification.
+* [docs] Document all 29 built-in rules with their stage, scope and YAML examples.
+* [docs] Add a guide to writing a custom rule that checks two fields.
+* [docs] Show how to save and reuse prepared catalogues in RDS files.
+
 # form.validation 0.10.1
 
 * [dependencies] Install form.model from its 0.11.0 GitHub release.

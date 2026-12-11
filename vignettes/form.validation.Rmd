@@ -39,8 +39,11 @@ catalogue_configuration <- form.model::read_catalogues_configuration(
 # Retrieve the reference tables selected by the form model using the configured sources.
 reference_preparation <- form.model::prepare_form_catalogue_lookups(
   form_model_definition, catalogue_configuration)
-# Retain the reference values for the validation examples below.
-reference_values <- reference_preparation$references
+# Save the prepared records once.
+catalogues_path <- tempfile(fileext = ".rds")
+form.model::write_catalogues(reference_preparation$references, catalogues_path)
+# Load the same records for workbook and in-memory validation.
+reference_values <- readRDS(catalogues_path)
 ```
 
 ## Prepare the validation plan
@@ -56,7 +59,7 @@ sys.source(file.path(validation_directory, "business.R"), validation_callbacks)
 validation_rule_plan <- read_validation_plan_from_rulesets(
   file.path(validation_directory, c("generated-validation.yaml", "business-validation.yaml")),
   model = reference_preparation$model,
-  checks = list(total_count = validation_callbacks$total_count))
+  checks = list(rule_content_total_count = validation_callbacks$rule_content_total_count))
 ```
 
 Structure checks run first. Content checks run only when structure passes.
@@ -188,10 +191,10 @@ unlink(output, recursive = TRUE)
 # Use relative website links and installed resources in the package guide.
 if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
   # Render links relative to the website article.
-  cat("- [Authoring validation rules](rules-authoring.html): generate checks and add custom rules.\n- [Validation specification](validation-specification.html): formats, execution and references.\n- [Using validation in your package](downstream-packages.html): integrate and run validation.\n- [Validation reports](validation-reports.html): export and publish CSV and HTML reports.\n- [Function reference](../reference/index.html): API details.\n")
+  cat("- [Authoring validation rules](rules-authoring.html): generate checks and add custom rules.\n- [Validation specification](https://ultreia-io.github.io/form.validation/validation-specification.html): formats, execution and references.\n- [Using validation in your package](downstream-packages.html): integrate and run validation.\n- [Validation reports](validation-reports.html): export and publish CSV and HTML reports.\n- [Function reference](../reference/index.html): API details.\n")
 } else {
   # Point readers to the installed package resources.
-  cat("- [Authoring validation rules](rules-authoring.html): generate checks and add custom rules.\n- [Validation specification](validation-specification.html): formats, execution and references.\n- [Using validation in your package](downstream-packages.html): integrate and run validation.\n- [Validation reports](validation-reports.html): export and publish CSV and HTML reports.\n- `help(package = \"form.validation\")`: API details.\n")
+  cat("- [Authoring validation rules](rules-authoring.html): generate checks and add custom rules.\n- [Validation specification](https://ultreia-io.github.io/form.validation/validation-specification.html): formats, execution and references.\n- [Using validation in your package](downstream-packages.html): integrate and run validation.\n- [Validation reports](validation-reports.html): export and publish CSV and HTML reports.\n- `help(package = \"form.validation\")`: API details.\n")
 }
 ```
 

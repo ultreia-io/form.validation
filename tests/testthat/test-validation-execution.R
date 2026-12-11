@@ -21,14 +21,14 @@ test_that("reference findings and missing execution are distinct", {
 })
 
 test_that("custom rules receive explicit inputs and return portable findings", {
-  rule <- create_validation_rule("custom/limit", function(model, data, references, config) {
-    stopifnot(form.model::get_form_metadata(model)$form$id == "fixture")
-    stopifnot(identical(references[["code_lists/sites/code"]]$values, c("north", "south")))
-    values <- data$Observations$amount
-    bad <- which(values > config$custom$limit)
+  rule <- create_validation_rule("custom/limit", function(inputs, context, parameters) {
+    stopifnot(form.model::get_form_metadata(context$model)$form$id == "fixture")
+    stopifnot(identical(context$references[["code_lists/sites/code"]]$values, c("north", "south")))
+    values <- context$data$Observations$amount
+    bad <- which(values > context$config$custom$limit)
     if (length(bad)) do.call(rbind, lapply(bad, function(row) {
       create_validation_finding("Amount exceeds configured limit", "Observations", "amount", row, 2,
-                         values[[row]], config$custom$limit)
+                         values[[row]], context$config$custom$limit)
     }))
   })
   result <- validate_fixture(rules = list(rule), config = list(custom = list(limit = 1)))
@@ -67,4 +67,30 @@ test_that("invalid API inputs fail before execution", {
   expect_error(validate_data(plan, fixture_data(), config = list(unknown = TRUE)), "Unsupported configuration")
   expect_error(create_validation_finding("bad", row = 0), "positive integer")
   expect_error(create_validation_rule("x", function(...) NULL, severity = "fatal"), "severity")
+})
+
+test_that("incomplete custom checks identify the affected sheet and field", {
+  rule <- create_validation_rule("business/station", function(...) {
+    signal_validation_incomplete("Station unavailable", sheet = "Observations",
+                                 field = "Observations.site")
+  })
+  result <- validate_fixture(rules = list(rule))
+  record <- subset(result$execution, rule_id == "business/station")
+  expect_identical(record$status, "incomplete")
+  expect_identical(record$sheet, "Observations")
+  expect_identical(record$field, "Observations.site")
+  expect_false(result$complete)
+})
+
+test_that("the preparation step reserves its execution ID", {
+  rule <- create_validation_rule("data/prepare", function(...) NULL)
+  plan <- create_validation_plan(fixture_model(), list(rule))
+  expect_error(validate_data(plan, fixture_data(), prepare_data = identity),
+               "data/prepare is reserved")
+})
+
+test_that("public validation functions reject ambiguous targets", {
+  expect_error(prepare_validation_lookups(list(), ids = ""), "nonempty reference names")
+  expect_error(create_validation_finding("Review", field = ""), "field must be a name")
+  expect_error(validate_data(list(), fixture_data()), "plan must come from")
 })

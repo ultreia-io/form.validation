@@ -316,7 +316,7 @@ write_validation_report <- function(report, path, title = "Validation report", a
       "checks could not finish. This form has not passed validation."),
     failed = "Validation failed to complete. This form has not passed validation.")
   if (!isTRUE(summary$structure_passed))
-    explanation <- "Structure validation did not pass. Field and business checks were not run."
+    explanation <- "Structure validation did not pass. Content checks were not run."
   html <- render_report_template("report.html", c(counts, list(
     generated_at = sub("Z$", " UTC", sub("T", " ", summary$generated_at, fixed = TRUE)),
     status = summary$status,
@@ -455,6 +455,8 @@ write_aggregate_validation_reports <- function(descriptors, directory, group_col
       rows <- prepared$parts[[kind]]
       if (is.null(rows) || !nrow(rows)) return(NULL)
       rows$input <- rep(d$directory, nrow(rows))
+      # JSON omits a missing rules version; summary.csv retains it as empty text.
+      rows$rules_version <- rep(summary$rules_version, nrow(rows))
       rows$report <- rep(paste0("../", d$directory, "/", d$report), nrow(rows))
       for (key in reference_context_columns) rows[[key]] <- rep(d[[key]], nrow(rows))
       rows

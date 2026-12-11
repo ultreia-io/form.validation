@@ -44,8 +44,9 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 
 #' Execute a validation plan against supplied worksheet data
 #'
-#' Run structural checks first. Field and business checks run only when the
-#' complete structure stage passes. No workbook readers, network lookups, or
+#' Run the structure stage first. The content stage runs once the complete
+#' structure stage passes. Both stages can include generated and business rules.
+#' No workbook readers, network lookups, or
 #' report rendering are invoked. Data, references, and configuration are caller-owned.
 #' @param plan A plan from [`create_validation_plan()`][form.validation::create_validation_plan] or [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets].
 #'   Optional caller-owned `plan$metadata` is retained in the result unchanged.
@@ -54,10 +55,10 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 #'   Column names and row names have no validation meaning. Use list columns or
 #'   list matrices when a column contains mixed types; no implicit coercion is performed.
 #' @param references Named list of prepared indexes from
-#'   `form.model::prepare_form_catalogue_lookups()`, or lists containing `values`
+#'   [form.model::prepare_form_catalogues()], optionally restored with [readRDS()], or lists containing `values`
 #'   (string codes) and an optional `version` label. Catalogue-owned aliases
 #'   are applied automatically by prepared indexes; submitted values are not rewritten.
-#'   Missing snapshots make affected rules incomplete; malformed snapshot values
+#'   Missing lookups make affected rules incomplete; malformed catalogue values
 #'   make them fail execution. Use [`prepare_validation_lookups()`][form.validation::prepare_validation_lookups] to reuse
 #'   checked reference keys across submissions.
 #' @param source One diagnostic label identifying the input file or submission.
@@ -174,10 +175,11 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
   sheets <- plan$sheets
   fields <- plan$fields
   for (rule in plan$rules) {
-    if (identical(rule$kind, "type")) fields[[rule$field]]$type <- rule$value
+    if (rule$kind %in% names(validation_type_checks))
+      fields[[rule$field]]$type <- sub("^type_", "", rule$kind)
     if (identical(rule$kind, "pattern")) fields[[rule$field]]$pattern <- rule$value
   }
-  positions <- Filter(function(rule) identical(rule$kind, "position"), plan$rules)
+  positions <- Filter(function(rule) identical(rule$kind, "sheet_position"), plan$rules)
   ranked <- vapply(positions, `[[`, character(1), "sheet")[order(vapply(positions, `[[`, numeric(1), "value"))]
   context <- list(expected_order = ranked[ranked %in% names(data)], actual_order = names(data)[names(data) %in% ranked],
                   model = plan$model, sheets = sheets, fields = fields, data = data,
@@ -203,11 +205,11 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
     }
     structural <- vapply(rules, function(rule) rule$stage == "structure", logical(1))
     rules <- append(rules, list(list(id = "data/prepare", kind = "prepare",
-      stage = "fields", severity = "error")), after = max(c(which(structural), 0L)))
+      stage = "content", severity = "error")), after = max(c(which(structural), 0L)))
   }
   for (rule in rules) {
     gated <- !identical(rule$stage, "structure") && (!structure_passed || (preparation_failed && !identical(rule$kind, "row_count")))
-    absent <- !rule$kind %in% c("custom", "present") && !is.null(rule$sheet) &&
+    absent <- !rule$kind %in% c("custom", "sheet_present") && !is.null(rule$sheet) &&
       !rule$sheet %in% names(data)
     outcome <- if (gated) {
       list(status = "skipped", message = if (preparation_failed) "Data preparation failed" else
@@ -228,11 +230,11 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
           context$cache <- new.env(parent = emptyenv())
           NULL
         } else if (identical(rule$kind, "custom")) {
-          rule_config <- config
-          rule_config$rule <- rule$parameters
-          rule_config$field_values <- field_values
-          rule$check(model = plan$model, data = data, references = references, config = rule_config)
-        } else run_generated_structure_check(rule, context)
+          inputs <- lapply(rule$inputs, field_values)
+          callback_context <- list(model = context$model, data = context$data,
+            references = context$references, config = context$config, field_values = field_values)
+          rule$check(inputs = inputs, context = callback_context, parameters = rule$parameters)
+        } else run_generated_rule(rule, context)
         list(status = "completed", message = "", findings = check_findings(found))
       }, warning = function(w) stop(conditionMessage(w), call. = FALSE)),
       validation_incomplete = function(e) list(status = "incomplete", message = conditionMessage(e),

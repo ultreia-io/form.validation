@@ -17,153 +17,33 @@ normalize_validation_options <- function(config) {
   result
 }
 
-# Built-in dispatch and structural checks ---------------------------------------------------------
+# Generated callbacks ------------------------------------------------------
 
-#' Execute a generated workbook or sheet check
-#' @param rule Generated descriptor.
-#' @param context Validation inputs and cached field data.
-#' @return Finding rows or `NULL`. Operational errors are handled by the runner.
-#' @keywords internal
-run_generated_structure_check <- function(rule, context) {
-  data <- context$data
-  sheets <- context$sheets
-  if (rule$kind == "present") {
-    if (rule$sheet %in% names(data)) return(NULL)
-    return(create_validation_finding("Mandatory sheet is absent", sheet = rule$sheet,
-      value = FALSE, expected = TRUE))
-  }
-  if (rule$kind == "position") {
-    actual <- match(rule$sheet, context$actual_order)
-    expected <- match(rule$sheet, context$expected_order)
-    if (actual == expected) return(NULL)
-    return(create_validation_finding("Sheet is out of definition order", sheet = rule$sheet,
-      value = actual, expected = expected))
-  }
-  sheet <- sheets[[rule$sheet]]
-  grid <- data[[rule$sheet]]
-  if (!is.null(rule$field)) return(run_generated_field_check(rule, context))
-  if (rule$kind %in% c("primary_key_unique", "unique_key")) {
-    return(run_primary_key(rule, context))
-  }
-  if (rule$kind == "parent_key") return(run_parent_key(rule, context))
-  if (rule$kind == "at_least_one") return(run_at_least_one(rule, context))
-  layout <- sheet$layout
-  if (rule$kind == "row_count") {
-    count <- max(0L, nrow(grid) - layout$start_row + 1L)
-    return(create_validation_finding("Number of data rows in the table.",
-      sheet = rule$sheet, value = count))
-  }
-  if (rule$kind == "column_count") {
-    columns <- ncol(grid)
-    if (columns == rule$value) return(NULL)
-    message <- sprintf("Expected column count: %s; found: %s", rule$value, columns)
-    return(create_validation_finding(message, sheet = rule$sheet,
-      value = columns, expected = rule$value))
-  }
-  if (rule$kind %in% c("minimum_row_count", "minimum_column_count")) {
-    rows <- rule$kind == "minimum_row_count"
-    actual <- if (rows) nrow(grid) else ncol(grid)
-    if (actual >= rule$value) return(NULL)
-    return(create_validation_finding(sprintf("Expected at least %d %s; found: %d", rule$value,
-      if (rows) "rows" else "columns", actual), sheet = rule$sheet, value = actual, expected = rule$value))
-  }
-  stop("Unsupported generated rule kind: ", rule$kind, call. = FALSE)
+validation_callback_name <- function(stage, control) {
+  paste("rule", stage, control, sep = "_")
 }
 
-# Field checks and prepared values ---------------------------------------------------------
+run_generated_rule <- function(rule, context) {
+  name <- validation_callback_name(rule$stage, rule$kind)
+  callback <- get(name, envir = environment(validation_callback_name), inherits = FALSE)
+  parameters <- list(value = rule$value, ignore_case = rule$ignore_case)
+  inputs <- rule[setdiff(names(rule), names(parameters))]
+  if (!is.null(rule$field)) {
+    inputs$field <- context$fields[[rule$field]]
+    inputs$cells <- if (rule$kind %in% c(names(validation_type_checks), "mandatory", "required_field"))
+      get_filled_field_cells(inputs$field, context) else get_prepared_field_cells(inputs$field, context)
+  }
+  callback(inputs, context, parameters)
+}
 
-#' Execute a generated field check
-#' @param rule Field rule descriptor.
-#' @param context Explicit execution inputs.
-#' @return Finding rows in physical row order, or an empty finding data frame.
-#' @details Incorrectly typed cells are reported by their type check, without
-#'   cascading bound, pattern, reference, or uniqueness errors.
-#' @keywords internal
-run_generated_field_check <- function(rule, context) {
-  field <- context$fields[[rule$field]]
-  if (rule$kind == "sequence") return(run_sequence(rule, field, context))
-  cells <- get_prepared_field_cells(field, context)
-  kind <- rule$kind
-  value <- rule$value
-  eligible <- cells$eligible
-  values <- cells$values
-  expected <- NULL
-  if (kind == "mandatory") {
-    bad <- which(!cells$filled)
-    problem <- "Mandatory value is empty"; expected <- "filled"
-  } else if (kind == "type") {
-    bad <- which(cells$present & !cells$null & !cells$typed)
-    problem <- switch(value,
-      latitude = "Expected latitude: a finite number between -90 and 90 decimal degrees (inclusive)",
-      longitude = "Expected longitude: a finite number between -180 and 180 decimal degrees (inclusive)",
-      paste("Expected", value))
-    expected <- value
-  } else if (kind == "required_field") {
-    dependency <- context$fields[[paste(field$sheet, value, sep = ".")]]
-    bad <- which(get_prepared_field_cells(dependency, context)$filled & !cells$filled)
-    problem <- "Value is required by a filled companion field"; expected <- value
-  } else if (kind == "enum") {
-    allowed <- unlist(lapply(value, comparison_value, type = field$type), use.names = FALSE)
-    matches <- if (!identical(rule$ignore_case, FALSE) && field$type %in% c("string", "email"))
-      tolower(values) %in% tolower(allowed) else values %in% allowed
-    bad <- eligible[!matches]
-    problem <- paste("Value is not in enum; allowed values:", paste(unlist(value), collapse = ", ")); expected <- value
-  } else if (kind == "minimum") {
-    bad <- eligible[values < value]
-    problem <- "Value is below minimum"; expected <- value
-  } else if (kind == "maximum") {
-    bad <- eligible[values > value]
-    problem <- "Value is above maximum"; expected <- value
-  } else if (kind == "maximum_field") {
-    companion <- context$fields[[paste(field$sheet, value, sep = ".")]]
-    upper <- get_prepared_field_cells(companion, context)
-    rows <- intersect(eligible, upper$eligible)
-    bad <- rows[values[match(rows, eligible)] > upper$values[match(rows, upper$eligible)]]
-    problem <- paste("Value exceeds", value); expected <- value
-  } else if (kind == "pattern") {
-    if (field$type == "datetime") {
-      values <- vapply(cells$original[eligible], function(x) {
-        if (is.character(x)) return(x)
-        timestamp <- format(x, "%Y-%m-%dT%H:%M:%OS6", tz = "UTC")
-        paste0(sub("\\.?0+$", "", timestamp), "Z")
-      }, character(1))
-    }
-    bad <- eligible[!grepl(value, values, perl = TRUE)]
-    problem <- "Value does not match pattern"; expected <- value
-  } else if (kind == "reference") {
-    if (!length(eligible)) return(empty_findings())
-    ignore_case <- !identical(rule$ignore_case, FALSE)
-    id <- value$id
-    snapshot <- context$references[[id]]
-    if (is.null(snapshot)) signal_validation_incomplete(paste("Missing reference snapshot:", id))
-    if (!is.list(snapshot) || is.null(snapshot$values) ||
-        !(is.atomic(snapshot$values) || is.list(snapshot$values)))
-      stop("Reference snapshot needs values: ", id, call. = FALSE)
-    index <- if (identical(value$matching, "exact"))
-      get_validation_lookup_index(id, context, ignore_case) else NULL
-    if (is.null(index)) {
-      cache_key <- paste0("reference/", rule$id)
-      if (exists(cache_key, context$cache, inherits = FALSE)) index <- context$cache[[cache_key]]
-      else {
-        index <- prepare_lookup_index_from_snapshot(id, snapshot, ignore_case, value$matching)
-        context$cache[[cache_key]] <- index
-      }
-    }
-    counts <- lengths(form.model::find_matching_row_indices(index, cells$original[eligible]))
-    selected <- which(counts != 1L)
-    bad <- eligible[selected]
-    messages <- ifelse(counts[selected] == 0L,
-      paste("Value not found in reference", id),
-      paste("Value has", counts[selected], "matches in reference", paste0(id, "; expected exactly one")))
-    return(create_validation_findings(messages, row = cells$rows[bad], sheet = field$sheet,
-      field = field$id, column = cells$column, value = cells$original[bad],
-      expected = list(list(reference = id, matches = 1L))))
-  } else if (kind == "unique") {
-    bad <- eligible[duplicated(values)]
-    problem <- "Duplicate field value"; expected <- "unique"
-  } else stop("Unsupported field check: ", kind, call. = FALSE)
-  create_validation_findings(problem, row = cells$rows[bad], sheet = field$sheet, field = field$id,
-                      column = cells$column, value = cells$original[bad], expected = list(expected))
+get_filled_field_cells <- function(field, context) {
+  key <- paste0("cells/", field$id)
+  if (exists(key, context$cache, inherits = FALSE)) return(context$cache[[key]])
+  cells <- extract_field_cells(field, context$sheets[[field$sheet]], context$data, context$config)
+  cells$null <- vapply(cells$original, null_value, logical(1))
+  cells$filled <- cells$present & !cells$null
+  context$cache[[key]] <- cells
+  cells
 }
 
 #' Cache field values for one validation run
@@ -175,9 +55,7 @@ get_prepared_field_cells <- function(field, context) {
   field <- context$fields[[field$id]]
   key <- paste0("field/", field$id)
   if (exists(key, context$cache, inherits = FALSE)) return(context$cache[[key]])
-  cells <- extract_field_cells(field, context$sheets[[field$sheet]], context$data, context$config)
-  cells$null <- vapply(cells$original, null_value, logical(1))
-  cells$filled <- cells$present & !cells$null
+  cells <- get_filled_field_cells(field, context)
   cells$typed <- rep(FALSE, length(cells$rows))
   cells$typed[cells$filled] <- vapply(cells$original[cells$filled], value_type, logical(1), type = field$type)
   cells$eligible <- which(cells$typed)
@@ -194,23 +72,33 @@ null_value <- function(x) {
   is.null(x) || (is.atomic(x) && length(x) == 1L && is.na(x) && !is.nan(x))
 }
 
-#' Check a submitted value's type
-#' @param x One non-null cell value.
-#' @param type Model field type.
-#' @return Whether the value matches, without coercion.
-#' @details Dates accept ISO strings or whole-day `Date` values. Datetimes accept
-#'   UTC ISO strings or finite `POSIXct` values, including fractional seconds. Other classed values fail.
-#'   Other values use `form.model::form_value_matches_type()`.
-#' @keywords internal
+# The same predicates are used by type callbacks and by constraints that
+# compare correctly typed values.
+validation_type_checks <- list(
+  type_string = function(x) form.model::form_value_matches_type(unname(x), "string"),
+  type_email = function(x) form.model::form_value_matches_type(unname(x), "email"),
+  type_integer = function(x) form.model::form_value_matches_type(unname(x), "integer"),
+  type_number = function(x) form.model::form_value_matches_type(unname(x), "number"),
+  type_latitude = function(x) form.model::form_value_matches_type(unname(x), "latitude"),
+  type_longitude = function(x) form.model::form_value_matches_type(unname(x), "longitude"),
+  type_boolean = function(x) form.model::form_value_matches_type(unname(x), "boolean"),
+  type_date = function(x) {
+    if (inherits(x, "Date"))
+      return(length(x) == 1L && is.finite(unclass(x)) && unclass(x) == floor(unclass(x)))
+    form.model::form_value_matches_type(unname(x), "date")
+  },
+  type_datetime = function(x) {
+    if (inherits(x, "POSIXct")) return(length(x) == 1L && is.finite(unclass(x)))
+    form.model::form_value_matches_type(unname(x), "datetime")
+  }
+)
+
 value_type <- function(x, type) {
-  if (length(x) != 1L || !is.atomic(x) || is.na(x)) return(FALSE)
-  if (inherits(x, "Date")) return(type == "date" && is.finite(unclass(x)) && unclass(x) == floor(unclass(x)))
-  if (inherits(x, "POSIXct")) return(type == "datetime" && is.finite(unclass(x)))
-  form.model::form_value_matches_type(unname(x), type)
+  validation_type_checks[[paste0("type_", type)]](x)
 }
 
 #' Normalize a typed value for comparisons
-#' @param x A scalar already accepted by [`value_type()`][form.validation::value_type].
+#' @param x A scalar already accepted by the field type predicate.
 #' @param type Declared type.
 #' @return A comparison scalar; dates become ISO strings and datetimes UTC seconds.
 #' @keywords internal
@@ -263,13 +151,13 @@ get_validation_lookup_index <- function(id, context, ignore_case = TRUE) {
 #' @keywords internal
 prepare_lookup_index_from_snapshot <- function(id, snapshot, ignore_case = TRUE, matching = "exact") {
   if (is.null(snapshot)) signal_validation_incomplete(paste("Missing reference snapshot:", id))
-  if (inherits(snapshot, c("lookup_index", "reference_index"))) {
+  if (inherits(snapshot, "lookup_index")) {
     if (identical(snapshot$matching, matching) &&
         identical(snapshot$ignore_case, ignore_case)) return(snapshot)
     return(form.model::build_lookup_index(snapshot$data, snapshot$column,
       matching = matching, ignore_case = ignore_case))
   }
-  if (!is.list(snapshot) || is.null(names(snapshot)) || anyDuplicated(names(snapshot)) ||
+  if (is.object(snapshot) || !is.list(snapshot) || is.null(names(snapshot)) || anyDuplicated(names(snapshot)) ||
       any(!names(snapshot) %in% c("values", "version")) || !"values" %in% names(snapshot)) {
     stop("Reference ", id, " must be a prepared reference index or contain values and optional version", call. = FALSE)
   }
@@ -282,130 +170,6 @@ prepare_lookup_index_from_snapshot <- function(id, snapshot, ignore_case = TRUE,
     stop("Reference keys must be strings: ", id, call. = FALSE)
   }
   form.model::build_lookup_index(values, matching = matching, ignore_case = ignore_case)
-}
-
-# Keys, row constraints and sequences ---------------------------------------------------------
-
-#' Execute an explicit primary-key or unique-key rule
-#' @param rule Generated descriptor with ordered key fields and local field names.
-#' @param context Validation inputs and a cache cleared after preparation.
-#' @return One finding per affected physical row, or an empty finding table.
-#' @details Uniqueness compares
-#'   complete, correctly typed keys using length-prefixed component encoding.
-#'   Primary-key lookups are shared with later parent-key checks. Unique keys use
-#'   a separate cache and never require missing components. Every duplicate row is reported.
-#' @keywords internal
-run_primary_key <- function(rule, context) {
-  key_kind <- if (rule$kind == "unique_key") "unique_key" else "primary_key"
-  cache_key <- paste0(key_kind, "/", rule$sheet)
-  if (!exists(cache_key, context$cache, inherits = FALSE)) {
-    cells <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
-    names(cells) <- unlist(rule$value, use.names = FALSE)
-    complete <- Reduce(`&`, lapply(cells, `[[`, "filled"))
-    typed <- Reduce(`&`, lapply(cells, `[[`, "typed"))
-    eligible <- which(complete & typed)
-    encoded <- encode_key_rows(cells, eligible)
-    lookup <- new.env(hash = TRUE, parent = emptyenv())
-    if (length(encoded)) list2env(stats::setNames(rep(list(TRUE), length(unique(encoded))), unique(encoded)), lookup)
-    context$cache[[cache_key]] <- list(cells = cells, rows = cells[[1L]]$rows,
-      duplicates = eligible[duplicated(encoded) | duplicated(encoded, fromLast = TRUE)], lookup = lookup)
-  }
-  key <- context$cache[[cache_key]]
-  bad <- key$duplicates
-  message <- if (key_kind == "unique_key") "Unique key is not unique." else "Primary key is not unique."
-  values <- lapply(bad, function(i) lapply(key$cells, function(cells) cells$original[[i]]))
-  create_validation_findings(message, row = key$rows[bad], sheet = rule$sheet,
-    value = values, expected = list(stats::setNames(list(unlist(rule$value, use.names = FALSE)), key_kind)))
-}
-
-#' Check child keys against an earlier sheet's cached primary key
-#' @param rule Generated parent-key descriptor with ordered child key fields.
-#' @param context Validation inputs and primary-key caches populated in sheet order.
-#' @return One finding per complete, correctly typed child key absent from the parent.
-#'   Missing or invalid components are left to existing presence and type checks.
-#'   Duplicate parent keys count as present and are reported by their uniqueness check.
-#' @keywords internal
-run_parent_key <- function(rule, context) {
-  cache_key <- paste0("primary_key/", rule$value$sheet)
-  if (!exists(cache_key, context$cache, inherits = FALSE))
-    stop("Parent primary-key cache is unavailable: ", rule$value$sheet, call. = FALSE)
-  parent <- context$cache[[cache_key]]
-  cells <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
-  names(cells) <- unlist(rule$value$fields, use.names = FALSE)
-  eligible <- which(Reduce(`&`, lapply(cells, `[[`, "typed")))
-  keys <- encode_key_rows(cells, eligible)
-  present <- vapply(keys, exists, logical(1), envir = parent$lookup, inherits = FALSE)
-  bad <- eligible[!present]
-  values <- lapply(bad, function(i) lapply(cells, function(cell) cell$original[[i]]))
-  create_validation_findings(paste("Parent key does not exist in", rule$value$sheet),
-    row = cells[[1L]]$rows[bad], sheet = rule$sheet, value = values,
-    expected = list(list(primary_key = unlist(rule$value$fields, use.names = FALSE),
-      parent_sheet = rule$value$sheet, parent_key = names(parent$cells))))
-}
-
-#' Require one supplied value among selected fields on populated rows
-#' @param rule Generated sheet descriptor containing selected field definitions.
-#' @param context Execution inputs and prepared-value cache.
-#' @return One finding per populated row with no supplied selected value.
-#' @details Presence follows the configured missing-value policy after preparation.
-#'   All declared fields determine whether a row is populated. Zero and false count
-#'   as supplied values; type validity remains the responsibility of type checks.
-#' @keywords internal
-run_at_least_one <- function(rule, context) {
-  fields <- Filter(function(field) identical(field$sheet, rule$sheet), context$fields)
-  all_cells <- lapply(fields, get_prepared_field_cells, context = context)
-  selected <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
-  occupied <- Reduce(`|`, lapply(all_cells, `[[`, "filled"))
-  supplied <- Reduce(`|`, lapply(selected, `[[`, "filled"))
-  bad <- which(occupied & !supplied)
-  values <- lapply(bad, function(i) stats::setNames(
-    lapply(selected, function(cells) cells$original[[i]]), unlist(rule$value, use.names = FALSE)))
-  create_validation_findings("At least one of the selected fields must be supplied.",
-    row = selected[[1L]]$rows[bad], sheet = rule$sheet, value = values,
-    expected = list(list(at_least_one = unlist(rule$value, use.names = FALSE))))
-}
-
-#' Check consecutive numbering in worksheet order within each group
-#' @param rule Generated sequence descriptor with start and group_by properties.
-#' @param field Effective integer or string field definition.
-#' @param context Validation inputs and cached prepared field values.
-#' @return Findings at cells differing from their expected sequence position.
-#' @details Groups use complete, correctly typed component values and preserve
-#'   worksheet order, including interleaved groups. Every row in an identifiable
-#'   group occupies a sequence position. Missing, mistyped or pattern-invalid
-#'   sequence values remain the responsibility of their existing field checks.
-#'   Grouping and position assignment are linear in the number of rows.
-#' @keywords internal
-run_sequence <- function(rule, field, context) {
-  cells <- get_prepared_field_cells(field, context)
-  group_ids <- paste(field$sheet, unlist(rule$value$group_by, use.names = FALSE), sep = ".")
-  groups <- lapply(context$fields[group_ids], get_prepared_field_cells, context = context)
-  rows <- which(Reduce(`&`, lapply(groups, `[[`, "typed")))
-  if (!length(rows)) return(NULL)
-  keys <- encode_key_rows(groups, rows)
-  expected <- rep(NA_real_, length(cells$rows))
-  group_ids <- match(keys, unique(keys))
-  groups <- factor(group_ids, levels = seq_len(max(group_ids)))
-  for (positions in split(rows, groups))
-    expected[positions] <- rule$value$start + seq_along(positions) - 1
-  eligible <- intersect(rows, cells$eligible)
-  values <- cells$values[match(eligible, cells$eligible)]
-  if (!is.null(field$pattern)) {
-    valid <- grepl(field$pattern, values, perl = TRUE)
-    eligible <- eligible[valid]
-    values <- values[valid]
-  }
-  if (field$type == "string") {
-    # Decimal integer text only; leading zeroes do not change its sequence value.
-    valid <- grepl("^-?[0-9]+$", values)
-    numbers <- rep(NA_real_, length(values))
-    numbers[valid] <- suppressWarnings(as.numeric(values[valid]))
-  } else numbers <- values
-  bad <- eligible[!is.finite(numbers) | numbers != expected[eligible]]
-  create_validation_findings("Value is out of sequence within its group",
-    row = cells$rows[bad], sheet = field$sheet, field = field$id,
-    column = cells$column, value = cells$original[bad],
-    expected = as.list(expected[bad]))
 }
 
 #' Encode complete key rows without separator collisions

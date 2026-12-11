@@ -1,14 +1,14 @@
 test_that("preparation runs once after structure and refreshes cached field values", {
   events <- character()
   data <- fixture_data(); data$Cover <- matrix(FALSE, 1, 1)
-  inspect <- create_validation_rule("custom/structure", function(model, data, references, config) {
+  inspect <- create_validation_rule("custom/structure", function(inputs, context, parameters) {
     events <<- c(events, "structure")
-    config$field_values("Cover.title")
+    context$field_values("Cover.title")
     NULL
   }, stage = "structure")
-  business <- create_validation_rule("custom/business", function(model, data, references, config) {
+  business <- create_validation_rule("custom/business", function(inputs, context, parameters) {
     events <<- c(events, "business")
-    expect_identical(data$Cover[[1]], "FALSE")
+    expect_identical(context$data$Cover[[1]], "FALSE")
     NULL
   })
   plan <- create_validation_plan(fixture_model(), list(inspect, business))
@@ -56,7 +56,7 @@ test_that("failed preparation preserves structural results and blocks content", 
     expect_identical(result$execution$status[result$execution$rule_id == "data/prepare"], "failed")
     expect_true(all(result$execution$status[result$execution$stage != "structure" &
       result$execution$rule_id != "data/prepare" &
-      !grepl("^sheet/.+/row_count$", result$execution$rule_id)] == "skipped"))
+      !grepl("^[^/]+/row_count$", result$execution$rule_id)] == "skipped"))
   }
   expect_identical(calls, 0L)
   expect_error(validate_data(plan, fixture_data(), prepare_data = TRUE), "prepare_data")

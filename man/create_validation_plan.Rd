@@ -13,7 +13,7 @@ create_validation_plan(model, rules = list())
 }
 \value{
 A \code{validation_plan} with checked \code{model}, ordered \code{rules}, and
-\code{rulesets} grouping rule IDs into the structure and fields stages.
+\code{rulesets} grouping rule IDs into the structure and content stages.
 Each rule has a stable \code{id}, \code{kind}, and \code{severity}; generated field rules
 also identify their model sheet and field. Treat plans as read-only and
 regenerate after editing a model. Direct plans have no \code{rules_version};
@@ -21,7 +21,7 @@ use \code{\link[=write_validation_rules]{write_validation_rules()}} and \code{\l
 }
 \description{
 Recheck the definition through form.model's public API, then generate ordered
-sheet and field checks. Append explicit custom rules without modifying the model.
+structure and content checks. Append explicit custom rules without modifying the model.
 }
 \details{
 Supported declarations include declared sheets, sheet order,

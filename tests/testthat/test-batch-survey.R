@@ -87,3 +87,100 @@ test_that("two validation workers save each workbook's own result", {
     expect_identical("field/Values.value/type" %in% saved$result$findings$rule_id, i == 2L)
   }
 })
+
+batch_guard_plan <- function(root) {
+  source <- test_path("fixtures", "stored-values.xlsx")
+  inputs <- data.frame(path = source, relative = basename(source), job = "values")
+  jobs <- data.frame(id = "values", resource = "values", plan = "values")
+  resources <- list(values = list(plans = list(values = create_validation_plan(field_model("integer"))),
+                                  references = list()))
+  write_validation_batch_plan(inputs, jobs, resources, file.path(root, "batch"))
+}
+
+test_that("validation preserves a batch lock held by another host", {
+  plan <- batch_guard_plan(withr::local_tempdir())
+  lock <- file.path(plan$directory, ".pipeline-lock")
+  dir.create(lock)
+  owner <- list(pid = 1L, host = paste0(Sys.info()[["nodename"]], "-other"))
+  owner_path <- file.path(lock, "owner.rds")
+  saveRDS(owner, owner_path)
+
+  expect_error(validate_batch(plan), "Another stage owns the batch lock")
+  expect_identical(readRDS(owner_path), owner)
+  expect_false(file.exists(file.path(plan$directory, "validation.rds")))
+})
+
+test_that("validation rejects a changed resource bundle before processing its workbook", {
+  plan <- batch_guard_plan(withr::local_tempdir())
+  path <- file.path(plan$directory, plan$resources$values$file)
+  bundle <- readRDS(path)
+  bundle$references <- list(changed = list(values = "new code"))
+  saveRDS(bundle, path)
+
+  expect_error(validate_batch(plan), "Frozen validation resources changed: values", fixed = TRUE)
+  expect_false(file.exists(file.path(plan$directory, plan$files$result)))
+  expect_false(dir.exists(file.path(plan$directory, ".pipeline-lock")))
+})
+
+test_that("batch reports require a completed validation stage", {
+  plan <- batch_guard_plan(withr::local_tempdir())
+  expect_error(write_validation_batch_reports(plan), "Run the validation stage first")
+  saveRDS(list(plan_id = plan$id, complete = FALSE), file.path(plan$directory, "validation.rds"))
+  expect_error(write_validation_batch_reports(plan), "validation stage is incomplete")
+  expect_false(dir.exists(file.path(plan$directory, "reports")))
+})
+
+test_that("a batch plan rejects ambiguous jobs, paths and grouping metadata", {
+  directory <- file.path(withr::local_tempdir(), "batch")
+  source <- test_path("fixtures", "stored-values.xlsx")
+  files <- data.frame(path = source, relative = "2025/survey.xlsx", job = "survey", year = "2025")
+  jobs <- data.frame(id = "survey", resource = "values", plan = "values")
+  resources <- list(values = list(plans = list(values = create_validation_plan(field_model("integer"))),
+                                  references = list()))
+  plan <- function(inputs = files, definitions = jobs) {
+    write_validation_batch_plan(inputs, definitions, resources, directory, group_columns = "year")
+  }
+
+  expect_error(plan(files[names(files) != "year"]), "Missing batch input columns")
+  expect_error(plan(definitions = jobs["id"]), "Missing batch job columns")
+  expect_error(plan(definitions = transform(jobs, id = "")), "Invalid job column: id")
+  expect_error(plan(transform(files, job = "unknown")), "Each input must identify one unique job")
+  expect_error(plan(rbind(files, files)), "Duplicate input path")
+  expect_error(plan(transform(files, year = 2025L)), "Grouping and identity columns must contain text")
+  expect_error(plan(transform(files, year = "2024")), "Input path differs from grouping metadata")
+  expect_error(plan(transform(files, relative = "logs/survey.xlsx", year = "logs")),
+               "reserved publication directory")
+  expect_error(plan(definitions = transform(jobs, resource = "missing")), "Missing resource bundle")
+  expect_error(plan(definitions = transform(jobs, plan = "missing")), "Missing rule plan for job")
+  expect_false(dir.exists(directory))
+})
+
+test_that("publication rejects altered reports and stale validation results", {
+  root <- withr::local_tempdir()
+  plan <- batch_guard_plan(root)
+  validate_batch(plan)
+  reports <- write_validation_batch_reports(plan)
+  summary <- file.path(reports, plan$files$relative, "summary.csv")
+  original <- form.model::compute_file_sha256(summary)
+  writeLines("edited report", summary)
+  output <- file.path(root, "public")
+  expect_error(prepare_validation_batch_publication(plan, output = output),
+               "Report artifact is missing or changed")
+  expect_false(file.exists(output))
+
+  write_validation_batch_reports(plan, overwrite = TRUE)
+  expect_identical(form.model::compute_file_sha256(summary), original)
+  prepare_validation_batch_publication(plan, output = output)
+  expect_true(file.exists(file.path(output, "index.html")))
+  expect_error(prepare_validation_batch_publication(plan, output = output),
+               "Publication output already exists")
+
+  state_path <- file.path(plan$directory, "validation.rds")
+  state <- readRDS(state_path)
+  state$finished_at <- "2025-01-01T00:00:00Z"
+  saveRDS(state, state_path)
+  other <- file.path(root, "other")
+  expect_error(prepare_validation_batch_publication(plan, output = other),
+               "Validation results changed")
+  expect_false(file.exists(other))
+})

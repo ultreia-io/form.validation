@@ -48,3 +48,20 @@ test_that("Excel dates are prepared only through the explicit conversion policy"
   expect_s3_class(data$Values[[1]][[2]], "POSIXct")
   expect_identical(format(data$Values[[1]][[2]], "%H:%M", tz = "UTC"), "12:00")
 })
+
+test_that("an unreadable workbook records the read failure and skips every planned rule", {
+  plan <- create_validation_plan(field_model("string"))
+  result <- validate_workbook("missing.xlsx", plan, source = "batch/missing.xlsx",
+                              reader = function(path, timed) stop("Cannot read ", path),
+                              log = function(...) NULL)
+  expect_identical(result$status, "failed")
+  expect_false(result$complete)
+  expect_false(result$structure_passed)
+  expect_identical(result$source, "batch/missing.xlsx")
+  expect_equal(nrow(result$findings), 0L)
+  expect_identical(result$execution$rule_id[1], "input/read")
+  expect_identical(result$execution$status[1], "failed")
+  expect_identical(result$execution$message[1], "Cannot read batch/missing.xlsx")
+  expect_identical(result$execution$rule_id[-1], unname(vapply(plan$rules, "[[", "", "id")))
+  expect_true(all(result$execution$status[-1] == "skipped"))
+})

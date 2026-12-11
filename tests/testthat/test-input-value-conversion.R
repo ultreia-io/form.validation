@@ -26,3 +26,33 @@ test_that("date conversion retains time components and skips preambles", {
   prepared <- validate_data(plan, data, prepare_data = function(data) convert_form_field_values(data, model))
   expect_identical(declared_findings(prepared)$row, 3L)
 })
+
+convert_test_values <- function(type, values) {
+  data <- list(Values = data.frame(value = values))
+  convert_form_field_values(data, field_model(type))$Values$value
+}
+
+test_that("boolean and numeric text is converted only when representable", {
+  expect_identical(convert_test_values("boolean", c("yes", "n", "maybe")),
+                   list(TRUE, FALSE, "maybe"))
+  expect_identical(convert_test_values("number", c("-.25e2", "1e999", "1e-999", "0e-999")),
+                   list(-25, "1e999", "1e-999", 0))
+  expect_identical(convert_test_values("integer", c("+42", "1.5", "9007199254740992")),
+                   list(42, "1.5", "9007199254740992"))
+})
+
+test_that("calendar conversion respects date order and leap days", {
+  expect_identical(convert_test_values("date", c("3/4/2024", "2024.2.29", "29/2/2023")),
+                   list("2024-04-03", "2024-02-29", "29/2/2023"))
+})
+
+test_that("datetime conversion applies UTC offsets and preserves fractional seconds", {
+  expect_identical(convert_test_values("datetime", c("2024-01-01T00:30+01:00",
+                                                     "2024-01-01T23:30-02:00")),
+                   list("2023-12-31T23:30:00Z", "2024-01-02T01:30:00Z"))
+  fraction <- convert_test_values("datetime", "2024-01-01T12:00:00.25Z")[[1]]
+  expect_equal(fraction, as.POSIXct("2024-01-01 12:00:00", tz = "UTC") + 0.25)
+  invalid <- c("2024-01-01T12:00", "9999-12-31T23:30-02:00", "2023-02-29T12:00Z", "2024-01-01T12:00-00:00",
+               "2024-01-01T12:00+14:01", "2024-01-01T12:00+00:60")
+  expect_identical(convert_test_values("datetime", invalid), as.list(invalid))
+})

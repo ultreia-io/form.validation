@@ -3,9 +3,7 @@
 \name{check_custom_rules}
 \alias{check_custom_rules}
 \title{Check structural and business rule entries
-A field in the rule ID is an executable target and must exist in the model.
-A \code{sheet}/\code{field} pair in the mapping is callback location metadata and may
-identify an absent source declaration. The two field forms cannot be combined.}
+The rule ID declares the callback and its location.}
 \usage{
 check_custom_rules(rules, path)
 }
@@ -19,8 +17,6 @@ Invisible \code{NULL}, or an error.
 }
 \description{
 Check structural and business rule entries
-A field in the rule ID is an executable target and must exist in the model.
-A \code{sheet}/\code{field} pair in the mapping is callback location metadata and may
-identify an absent source declaration. The two field forms cannot be combined.
+The rule ID declares the callback and its location.
 }
 \keyword{internal}

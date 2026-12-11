@@ -10,7 +10,7 @@ create_generated_rule_descriptor(
   severity = "error",
   sheet = NULL,
   field = NULL,
-  stage = "fields"
+  stage = "content"
 )
 }
 \arguments{
@@ -18,7 +18,7 @@ create_generated_rule_descriptor(
 
 \item{sheet, field}{Model identifiers, when the check targets a sheet or field.}
 
-\item{stage}{Execution stage: \code{"structure"}, \code{"fields"}, or \code{"business"}.}
+\item{stage}{Execution stage: \code{"structure"} or \code{"content"}.}
 }
 \value{
 An ordinary rule descriptor consumed by the executor.

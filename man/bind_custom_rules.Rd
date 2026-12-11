@@ -4,12 +4,12 @@
 \alias{bind_custom_rules}
 \title{Bind custom rules to callbacks}
 \usage{
-bind_custom_rules(documents, field_ids, checks)
+bind_custom_rules(documents, sheets, fields, checks)
 }
 \arguments{
 \item{documents}{Parsed rulesets.}
 
-\item{field_ids}{Saved field identifiers.}
+\item{sheets, fields}{Named sheet and field definitions from the model.}
 
 \item{checks}{Named callback functions.}
 }

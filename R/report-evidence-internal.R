@@ -294,8 +294,10 @@ write_reference_evidence <- function(parts, directory, report_filename, context_
 #' @keywords internal
 collect_conversion_evidence <- function(detail, report, context_columns) {
   types <- c("number", "integer", "boolean", "date", "datetime", "time")
+  target <- substring(detail$field, nchar(detail$sheet) + 2L)
   keep <- detail$kind == "validation" & detail$severity %in% c("error", "warning") &
-    detail$rule_id == paste0("field/", detail$field, "/type") & detail$expected %in% types
+    detail$rule_id == paste(detail$sheet, target, paste0("type_", detail$expected), sep = "/") &
+    detail$expected %in% types
   rows <- detail[keep, , drop = FALSE]
   if (!nrow(rows)) return(NULL)
   rows$expected_type <- rows$expected
@@ -390,10 +392,10 @@ write_conversion_evidence <- function(parts, directory, report_filename, context
 collect_primary_key_evidence <- function(detail, findings, report, context_columns, primary_keys) {
   mandatory_ids <- unlist(lapply(names(primary_keys), function(sheet) {
     fields <- unlist(primary_keys[[sheet]], use.names = FALSE)
-    if (length(fields)) paste0("field/", sheet, ".", fields, "/mandatory")
+    if (length(fields)) paste(sheet, fields, "mandatory", sep = "/")
   }), use.names = FALSE)
   checks <- c("primary_key_unique", "parent_key")
-  ids <- unlist(lapply(checks, function(check) paste0("sheet/", unique(detail$sheet), "/", check)))
+  ids <- unlist(lapply(checks, function(check) paste(unique(detail$sheet), check, sep = "/")))
   ids <- c(ids, mandatory_ids)
   rows <- detail[detail$kind == "validation" & detail$rule_id %in% ids, , drop = FALSE]
   if (!nrow(rows)) return(NULL)

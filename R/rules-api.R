@@ -9,47 +9,52 @@
 #' Structural callbacks run with all other structural checks and gate content.
 #' Field findings or execution failures never suppress business checks.
 #' @param id One unique nonempty rule ID. IDs must not collide with generated IDs.
-#' @param check Function accepting `model`, `data`, `references`, and `config`.
+#' @param check Function accepting `inputs`, `context`, and `parameters`.
 #'   Return `NULL` on success or rows from [`create_validation_finding()`][form.validation::create_validation_finding] on failure.
 #'   Signal [`signal_validation_incomplete()`][form.validation::signal_validation_incomplete] when prerequisites are missing.
-#'   `config$field_values("Sheet.field")` reuses the run's prepared field data.
+#'   `inputs` contains prepared fields under their declared names.
+#'   Use `context$field_values("Sheet.field")` to retrieve a field explicitly.
+#'   The context also supplies `model`, `data`, `references` and `config`.
 #'   It returns `sheet`, `field`, `type`, physical `rows` and `column`, and
 #'   `original` values as a list. Logical `present`, `null`, `filled`, and `typed`
 #'   masks align with `rows`; `eligible` indexes correctly typed, filled cells.
 #'   `values` contains normalized comparison values for `eligible` cells only.
 #'   Blank-string policy affects the masks, never `original`. Treat returned
 #'   data as read-only; caches are private to one validation call.
-#' @param stage `"fields"` (default) or `"structure"`. Structural checks finish
+#' @param stage `"content"` (default) or `"structure"`. Structural checks finish
 #'   before any field or business check, even when another structural check fails.
 #' @param severity Finding severity: `"error"`, `"warning"`, or `"info"`.
 #' @param description Short explanation of what the rule checks.
-#' @param parameters Named list of rule-specific values, exposed as `config$rule`.
+#' @param parameters Named list of rule-specific values passed as the callback’s `parameters`.
+#' @param inputs Named list mapping callback input names to model field IDs.
 #'   This is separate from caller-supplied `config$custom`.
 #' @return A `validation_rule` list holding the ID, callback, severity, and description.
 #' @examples
 #' # Prepare rule.
 #' validation_custom_rule <- create_validation_rule(
-#'   "review/source", function(model, data, references, config) {
-#'   if (!"Observations" %in% names(data)) {
+#'   "review/source", function(inputs, context, parameters) {
+#'   if (!"Observations" %in% names(context$data)) {
 #'     create_validation_finding("Observations are missing", sheet = "Observations")
 #'   }
 #' }, severity = "warning", description = "Review missing observations")
 #' # Display the returned values.
 #' validation_custom_rule$id
 #' @export
-create_validation_rule <- function(id, check, severity = "error", description = id, parameters = list(), stage = "fields") {
+create_validation_rule <- function(id, check, severity = "error", description = id, parameters = list(), stage = "content", inputs = list()) {
   form.model::require_nonempty_string(id, "id")
   form.model::require_nonempty_string(description, "description")
   form.model::require_unique_named_list(parameters, "parameters")
+  form.model::require_unique_named_list(inputs, "inputs")
+  for (field in inputs) form.model::require_nonempty_string(field, "input field ID")
   if (!is.function(check)) stop("check must be a function", call. = FALSE)
   if (!is.character(severity) || length(severity) != 1L || is.na(severity) ||
       !severity %in% c("error", "warning", "info")) {
     stop("severity must be error, warning, or info", call. = FALSE)
   }
   if (!is.character(stage) || length(stage) != 1L || is.na(stage) ||
-      !stage %in% c("structure", "fields")) stop("stage must be structure or fields", call. = FALSE)
+      !stage %in% c("structure", "content")) stop("stage must be structure or content", call. = FALSE)
   structure(list(id = id, kind = "custom", stage = stage, severity = severity,
-                 description = description, check = check, parameters = parameters), class = "validation_rule")
+                 description = description, check = check, parameters = parameters, inputs = inputs), class = "validation_rule")
 }
 
 #' Generate a validation plan from a form model
@@ -59,7 +64,7 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #' @param model A `form_model` from form.model.
 #' @param rules List of custom rules created by [`create_validation_rule()`][form.validation::create_validation_rule].
 #' @return A `validation_plan` with checked `model`, ordered `rules`, and
-#'   `rulesets` grouping rule IDs into the structure and fields stages.
+#'   `rulesets` grouping rule IDs into the structure and content stages.
 #'   Each rule has a stable `id`, `kind`, and `severity`; generated field rules
 #'   also identify their model sheet and field. Treat plans as read-only and
 #'   regenerate after editing a model. Direct plans have no `rules_version`;
@@ -114,7 +119,7 @@ create_validation_plan <- function(model, rules = list()) {
     if (!inherits(rule, "validation_rule") || !identical(rule$kind, "custom")) {
       stop("rules must contain create_validation_rule() objects", call. = FALSE)
     }
-    create_validation_rule(rule$id, rule$check, rule$severity, rule$description, rule$parameters, rule$stage)
+    create_validation_rule(rule$id, rule$check, rule$severity, rule$description, rule$parameters, rule$stage, rule$inputs)
   }
   generated <- list()
   sheets <- form.model::get_form_sheets(model)
@@ -128,23 +133,23 @@ create_validation_plan <- function(model, rules = list()) {
     layout <- sheet$layout
     if (!layout$kind %in% c("cells", "table")) stop("Unsupported layout: ", layout$kind, call. = FALSE)
     dimensions <- if (layout$kind == "cells")
-      list(minimum_row_count = layout$row_count, minimum_column_count = layout$column_count)
-    else list(column_count = layout$column_count)
-    structure_values <- c(list(present = TRUE, position = match(sheet_name, names(sheets))), dimensions)
+      list(sheet_minimum_row_count = layout$row_count, sheet_minimum_column_count = layout$column_count)
+    else list(sheet_column_count = layout$column_count)
+    structure_values <- c(list(sheet_present = NULL, sheet_position = match(sheet_name, names(sheets))), dimensions)
     for (kind in names(structure_values)) {
-      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, kind, sep = "/"),
+      rule <- create_generated_rule_descriptor(paste(sheet_name, kind, sep = "/"),
         kind, sheet = sheet_name, stage = "structure")
       rule$value <- structure_values[[kind]]
       generated[[length(generated) + 1L]] <- rule
     }
     if (layout$kind == "table") {
-      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, "row_count", sep = "/"),
-        "row_count", severity = "info", sheet = sheet_name, stage = "fields")
-      rule$value <- TRUE
+      rule <- create_generated_rule_descriptor(paste(sheet_name, "row_count", sep = "/"),
+        "row_count", severity = "info", sheet = sheet_name, stage = "content")
       generated[[length(generated) + 1L]] <- rule
     }
     for (field in fields) {
-      if (!field$type %in% c("string", "email", "integer", "number", "latitude", "longitude", "boolean", "date", "datetime")) {
+      type_rule <- paste0("type_", field$type)
+      if (!type_rule %in% names(validation_type_checks)) {
         stop("Unsupported field type: ", field$type, call. = FALSE)
       }
       unsupported <- setdiff(names(field),
@@ -157,14 +162,14 @@ create_validation_plan <- function(model, rules = list()) {
         stop("unique is only supported for table fields: ", field$id, call. = FALSE)
       }
       kinds <- c(if (field$mandatory || field$name %in% primary_key) "mandatory",
-                 if (!is.null(field$required_field)) "required_field", "type",
+                 if (!is.null(field$required_field)) "required_field", type_rule,
                  intersect(c("reference", "enum", "minimum", "maximum", "maximum_field", "pattern", "sequence", "unique"),
                            names(field)))
       for (kind in kinds) {
         if (kind == "unique" && !isTRUE(field$unique)) next
         severity <- if (kind %in% c("reference")) field[[kind]]$severity else "error"
-        rule <- create_generated_rule_descriptor(paste("field", field$id, kind, sep = "/"), kind,
-                            severity, sheet_name, field$id, stage = "fields")
+        rule <- create_generated_rule_descriptor(paste(sheet_name, field$name, kind, sep = "/"), kind,
+                            severity, sheet_name, field$id, stage = "content")
         if (kind == "reference") {
           binding <- field$reference
           key <- paste(binding$catalogue, binding$table, binding$lookup, sep = "/")
@@ -172,9 +177,7 @@ create_validation_plan <- function(model, rules = list()) {
           if (is.null(lookup)) stop("Resolve named lookups before generating rules: ", field$id, call. = FALSE)
           rule$ignore_case <- lookup$ignore_case
           rule$value <- list(id = key, matching = lookup$matching)
-        } else if (kind == "mandatory") {
-          rule$value <- TRUE
-        } else {
+        } else if (generated_rule_requires_value(kind)) {
           rule$value <- field[[kind]]
           if (kind == "enum") rule$ignore_case <- field$enum_ignore_case
         }
@@ -183,8 +186,8 @@ create_validation_plan <- function(model, rules = list()) {
     }
     if (!is.null(sheet$primary_key)) {
       key_ids <- paste(sheet_name, primary_key, sep = ".")
-      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, "primary_key_unique", sep = "/"),
-        "primary_key_unique", sheet = sheet_name, stage = "fields")
+      rule <- create_generated_rule_descriptor(paste(sheet_name, "primary_key_unique", sep = "/"),
+        "primary_key_unique", sheet = sheet_name, stage = "content")
       rule$value <- sheet$primary_key
       rule$key_fields <- execution_fields[key_ids]
       generated[[length(generated) + 1L]] <- rule
@@ -194,15 +197,15 @@ create_validation_plan <- function(model, rules = list()) {
       if (is.null(declaration)) next
       selected <- if (kind == "at_least_one") declaration$fields else declaration
       severity <- if (kind == "at_least_one" && !is.null(declaration$severity)) declaration$severity else "error"
-      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, kind, sep = "/"), kind,
-                          severity = severity, sheet = sheet_name, stage = "fields")
+      rule <- create_generated_rule_descriptor(paste(sheet_name, kind, sep = "/"), kind,
+                          severity = severity, sheet = sheet_name, stage = "content")
       rule$value <- selected
       rule$key_fields <- execution_fields[paste(sheet_name, unlist(selected, use.names = FALSE), sep = ".")]
       generated[[length(generated) + 1L]] <- rule
     }
     if (!is.null(sheet$parent_key)) {
-      rule <- create_generated_rule_descriptor(paste("sheet", sheet_name, "parent_key", sep = "/"), "parent_key",
-                          sheet = sheet_name, stage = "fields")
+      rule <- create_generated_rule_descriptor(paste(sheet_name, "parent_key", sep = "/"), "parent_key",
+                          sheet = sheet_name, stage = "content")
       rule$value <- sheet$parent_key
       key_ids <- paste(sheet_name, unlist(sheet$parent_key$fields, use.names = FALSE), sep = ".")
       rule$key_fields <- execution_fields[key_ids]
@@ -264,12 +267,13 @@ load_named_validation_plan <- function(name, directory, checks = list(), lookup_
 #' Read a validation plan from explicit rule files
 #' @param paths YAML paths in execution order, generated file first, then business files.
 #' @param model In-memory form model supplying the positions of fields and the callback context.
-#' @param checks Named callback functions, keyed by the last component of each custom rule ID.
+#' @param checks Named callback functions, named `rule_<stage>_<control>` using the last component of each custom rule ID.
 #' @return A `validation_plan` for [`validate_data()`][form.validation::validate_data].
 #' @details Reads the saved structure and ordered rules. The model locates fields.
 #'   The YAML supplies the checks and their parameters.
-#'   Structural and business files may declare callbacks as `namespace/[field/]callback`.
-#'   Parameters reach callbacks through `config$rule`, including the optional field ID.
+#'   Business rule IDs use `<sheet>/<control>` or `<sheet>/<field>/<control>`.
+#'   Use `inputs` to bind named fields. Other rule values and the target
+#'   sheet and optional field ID are passed in `parameters`.
 #'   Severity defaults to `error`, and description to the rule ID.
 #'   YAML is parsed as data; callbacks must be supplied explicitly.
 #' @seealso [`load_named_validation_plan()`][form.validation::load_named_validation_plan], [`read_validation_schema()`][form.validation::read_validation_schema]
@@ -285,7 +289,7 @@ read_validation_plan_from_rulesets <- function(paths, model, checks = list()) {
   if (length(unique(versions)) != 1L) stop("Different rules_version values", call. = FALSE)
   version <- versions[[1L]]
   plan <- bind_generated_rules(documents, model)
-  business <- bind_custom_rules(documents[-1L], names(plan$fields), checks)
+  business <- bind_custom_rules(documents[-1L], plan$sheets, plan$fields, checks)
   ids <- c(vapply(plan$rules, `[[`, character(1), "id"),
            vapply(business, `[[`, character(1), "id"))
   if (anyDuplicated(ids)) stop("Duplicate rule IDs across validation files", call. = FALSE)
@@ -337,13 +341,13 @@ write_validation_rules <- function(model, generated_path, version = "1.0.0", ove
   if (file.exists(generated_path)) {
     if (!overwrite) stop("File exists: ", generated_path, call. = FALSE)
     previous <- read_and_check_validation_ruleset(generated_path)
-    if (!any(grepl("^sheet/[^/]+/(column_count|minimum_row_count|present)$", names(previous$stages$structure))))
+    if (!any(grepl("^[^/]+/sheet_(column_count|minimum_row_count|present)$", names(previous$stages$structure))))
       stop("Only a generated ruleset can be replaced", call. = FALSE)
   }
   plan <- create_validation_plan(model)
   header <- list(schema_version = "1.0.0", rules_version = version, model = rules_model_identity(model))
   lines <- c(sub("\n$", "", yaml::as.yaml(header)), "stages:")
-  for (stage in c("structure", "fields")) {
+  for (stage in c("structure", "content")) {
     entries <- generated_rule_entries(plan, stage)
     lines <- c(lines, paste0("  ", stage, if (length(entries)) ":" else ": {}"))
     rules <- Filter(function(rule) rule$stage == stage, plan$rules)
@@ -359,8 +363,11 @@ write_validation_rules <- function(model, generated_path, version = "1.0.0", ove
         warnings, if (warnings == 1L) "warning" else "warnings", sum(severity == "info")))
       for (rule in block) {
         entry <- entries[[rule$id]]
-        value <- if (length(entry) == 1L && is.null(names(entry$value))) entry$value else entry
-        lines <- c(lines, paste0("    ", rule$id, ": ", format_rule_value_as_yaml(value)))
+        value <- if (identical(names(entry), "value") && is.null(names(entry$value))) entry$value else entry
+        id <- rule$id
+        if (!grepl("^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$", id))
+          id <- format_rule_value_as_yaml(id)
+        lines <- c(lines, paste0("    ", id, ": ", format_rule_value_as_yaml(value)))
       }
     }
   }

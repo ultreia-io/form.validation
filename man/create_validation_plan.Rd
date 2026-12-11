@@ -13,7 +13,7 @@ create_validation_plan(model, rules = list())
 }
 \value{
 A \code{validation_plan} with checked \code{model}, ordered \code{rules}, and
-\code{rulesets} grouping rule IDs into the structure and fields stages.
+\code{rulesets} grouping rule IDs into the structure and content stages.
 Each rule has a stable \code{id}, \code{kind}, and \code{severity}; generated field rules
 also identify their model sheet and field. Treat plans as read-only and
 regenerate after editing a model. Direct plans have no \code{rules_version};

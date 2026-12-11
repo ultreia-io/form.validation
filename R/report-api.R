@@ -316,7 +316,7 @@ write_validation_report <- function(report, path, title = "Validation report", a
       "checks could not finish. This form has not passed validation."),
     failed = "Validation failed to complete. This form has not passed validation.")
   if (!isTRUE(summary$structure_passed))
-    explanation <- "Structure validation did not pass. Field and business checks were not run."
+    explanation <- "Structure validation did not pass. Content checks were not run."
   html <- render_report_template("report.html", c(counts, list(
     generated_at = sub("Z$", " UTC", sub("T", " ", summary$generated_at, fixed = TRUE)),
     status = summary$status,

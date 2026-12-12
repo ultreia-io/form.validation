@@ -51,7 +51,8 @@ local({
   if (!all(copied)) stop("Could not prepare the Markdown pages.", call. = FALSE)
 
   pkgdown::clean_site(site)
-  pkgdown::build_site(site, new_process = FALSE, preview = FALSE)
+  pkgdown::build_site(site, new_process = FALSE, preview = FALSE,
+    install = getOption("pkgdown.install", TRUE))
 
   # Point each source link at the installed document rather than its build copy.
   outputs <- file.path(site$dst_path, sub("[.]md$", ".html", page_names))

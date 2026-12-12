@@ -1,0 +1,77 @@
+name: R-CMD-check (macOS R-release)
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      artifact-id:
+        description: ID of the checked Linux archive artifact
+        type: string
+        default: ''
+
+      artifact-run-id:
+        description: Run that published the checked archive
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GITHUB_PAT: ${{ github.token }}
+
+jobs:
+  source:
+    name: Source archive
+    if: inputs.artifact-id == ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    concurrency:
+      group: checked-package-${{ github.sha }}
+      queue: max
+    outputs:
+      artifact-id: ${{ steps.archive.outputs.artifact-id }}
+      artifact-run-id: ${{ steps.archive.outputs.artifact-run-id }}
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Find or start Linux R-release
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ steps.checkout.outputs.commit }}
+        shell: bash
+        run: bash tools/ensure-check.sh linux-release "$COMMIT"
+
+  check:
+    needs: source
+    if: ${{ !cancelled() && (inputs.artifact-id != '' || needs.source.result == 'success') }}
+    name: R-CMD-check (macOS R-release)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/setup-r
+        with:
+          r-version: release
+
+      - name: Check archive
+        uses: ./.github/actions/check-r-source
+        with:
+          artifact-id: ${{ inputs.artifact-id || needs.source.outputs.artifact-id || 'missing-source-artifact' }}
+          artifact-run-id: ${{ inputs.artifact-run-id || needs.source.outputs.artifact-run-id || github.run_id }}
+          args: --as-cran --no-manual

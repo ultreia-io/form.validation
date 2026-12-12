@@ -1,0 +1,58 @@
+name: Publish check results
+description: Publish the Linux source archive and coverage when requested
+inputs:
+  coverage:
+    description: Measure test coverage
+    default: 'false'
+  commit:
+    description: Checked commit to report on the develop branch
+    required: true
+  codecov-token:
+    description: Token for the Codecov upload
+    default: ''
+outputs:
+  artifact-id:
+    description: ID of the checked source archive
+    value: ${{ steps.archive.outputs.artifact-id }}
+runs:
+  using: composite
+  steps:
+    - name: Save the checked source archive
+      id: archive
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: checked-package
+        path: build/*.tar.gz
+        if-no-files-found: error
+        overwrite: true
+
+    - name: Measure test coverage
+      if: inputs.coverage == 'true'
+      shell: Rscript {0}
+      run: |
+        options(covr.rstudio_source_markers = FALSE)
+        coverage <- covr::package_coverage(quiet = FALSE)
+        print(coverage)
+        covr::to_cobertura(coverage, filename = "coverage.xml")
+
+    - name: Save the coverage report
+      if: inputs.coverage == 'true'
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: coverage
+        path: coverage.xml
+        if-no-files-found: error
+        overwrite: true
+
+    - name: Upload coverage to Codecov
+      if: inputs.coverage == 'true'
+      uses: codecov/codecov-action@v7.1.1
+      with:
+        token: ${{ inputs.codecov-token }}
+        slug: ${{ github.repository }}
+        override_commit: ${{ inputs.commit }}
+        override_branch: develop
+        files: coverage.xml
+        plugins: noop
+        disable_search: true
+        fail_ci_if_error: true

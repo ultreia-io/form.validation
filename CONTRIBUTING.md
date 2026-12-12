@@ -10,6 +10,8 @@ Edit YAML artifacts once. Edit `README.md` directly. Edit roxygen comments, then
 
 Run the commands in [DEVELOPMENT.md](DEVELOPMENT.md) before requesting review.
 
+See [CI workflows](https://github.com/ultreia-io/form.validation/blob/develop/.github/CI.md) for the checks, site deployment and release process.
+
 Add behavioural tests for contract changes and describe compatibility in NEWS.
 
 By contributing, you agree to license your contributions under LGPL-2.1.

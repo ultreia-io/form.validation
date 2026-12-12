@@ -14,7 +14,7 @@ vignette: >
 
 Before starting this guide, make sure you have installed `form.validation` and
 `sf`. Start in a working directory where you can save the two YAML files.
-[Install form.validation](../index.html#installation)
+[Install form.validation](https://ultreia-io.github.io/form.validation/index.html#installation)
 
 ## 1. Describe the two fields
 

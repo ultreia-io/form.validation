@@ -68,3 +68,108 @@ test_that("integer sequences support another start and empty tables", {
   expect_true(result$complete)
   expect_equal(nrow(sequence_findings(result)), 0L)
 })
+
+test_that("loading a sequence checks its target, start and group_by in the YAML", {
+  model <- upstream_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  load_sequence <- function(settings, id = "Samples/sample_no/sequence") {
+    writeLines(c(
+      'schema_version: "1.0.0"',
+      'rules_version: "1"',
+      'model: {id: survey, version: "1.0.0"}',
+      'stages:',
+      '  structure: {}',
+      '  content:',
+      paste0("    ", id, ": {value: {", settings, "}}")
+    ), path)
+    read_validation_plan_from_rulesets(path, model)
+  }
+
+  expect_error(load_sequence("start: 1, group_by: [station, sample_no]"),
+    "Samples/sample_no/sequence: sequence cannot group by itself", fixed = TRUE)
+  expect_error(load_sequence("start: 1, group_by: [station]", "Observations/latitude/sequence"),
+    "Observations/latitude/sequence: sequence requires an integer or string field", fixed = TRUE)
+  expect_error(load_sequence("start: 1, group_by: [comment]", "Metadata/submission/sequence"),
+    "Metadata/submission/sequence: sequence requires a table layout", fixed = TRUE)
+  expect_s3_class(load_sequence("start: 1, group_by: [station]", "Samples/observation_id/sequence"),
+    "validation_plan")
+
+  expect_error(load_sequence("group_by: [station]"), "Samples/sample_no/sequence.*start")
+  expect_error(load_sequence("start: 1"), "Samples/sample_no/sequence.*group_by")
+
+  expect_error(load_sequence("start: 1, group_by: [station], patern: '^[0-9]+$'"),
+    "Samples/sample_no/sequence: unknown sequence settings: patern", fixed = TRUE)
+
+  for (start in c("0", "-2", "2.0")) {
+    plan <- load_sequence(paste0("start: ", start, ", group_by: [observation_id, station]"))
+    expect_equal(plan$rules[[1L]]$value$start, as.numeric(start))
+    expect_identical(plan$rules[[1L]]$value$group_by, list("observation_id", "station"))
+  }
+  for (start in c("1.5", "'1'", "true", "[1]", ".inf", ".nan")) {
+    expect_error(load_sequence(paste0("start: ", start, ", group_by: [station]")),
+      "Samples/sample_no/sequence.*start")
+  }
+  # quality exists on Observations only.
+  for (groups in c("[]", "station", "{first: station}", "[station, [observation_id]]",
+      "[station, station]", "[null]", "['']", "[2]", "[unknown]", "[quality]")) {
+    expect_error(load_sequence(paste0("start: 1, group_by: ", groups)),
+      "Samples/sample_no/sequence.*group_by")
+  }
+})
+
+test_that("the sequence uses the pattern saved in its own YAML settings", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  id <- "Items/item/sequence"
+  model <- sequence_model()
+  write_validation_rules(model, path)
+  expect_identical(read_rules_yaml(path)$stages$content[[id]]$value$pattern, "^[0-9]{4}$")
+
+  data <- list(Items = data.frame(batch = "A", group = "B", item = c("0001", "9", "0003")))
+  for (plan in list(create_validation_plan(model), read_validation_plan_from_rulesets(path, model))) {
+    result <- validate_data(plan, data)
+    expect_identical(sequence_findings(result)$row, integer())
+    expect_identical(result$findings$row[result$findings$rule_id == "Items/item/pattern"], 2L)
+  }
+
+  # The field still has its format rule. Only the sequence filter changes.
+  for (pattern in list("^[0-9]+$", NULL)) {
+    change_rules(path, function(doc) {
+      doc$stages$content[[id]]$value$pattern <- pattern
+      doc
+    })
+    result <- validate_data(read_validation_plan_from_rulesets(path, model), data)
+    expect_identical(sequence_findings(result)$row, 2L)
+  }
+
+  for (invalid in list(FALSE, "[")) {
+    change_rules(path, function(doc) {
+      doc$stages$content[[id]]$value$pattern <- invalid
+      doc
+    })
+    expect_error(read_validation_plan_from_rulesets(path, model), "value.pattern", fixed = TRUE)
+  }
+
+  write_validation_rules(sequence_model("integer"), path, overwrite = TRUE)
+  expect_named(read_rules_yaml(path)$stages$content[[id]]$value, c("start", "group_by"))
+})
+
+test_that("generated callbacks receive named settings directly for both plan sources", {
+  model <- sequence_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_validation_rules(model, path)
+  data <- list(Items = data.frame(batch = "A", group = "B", item = "0001"))
+  for (plan in list(create_validation_plan(model), read_validation_plan_from_rulesets(path, model))) {
+    received <- new.env()
+    capture <- function(inputs, context, parameters) {
+      received[[inputs$id]] <- parameters
+      NULL
+    }
+    for (i in seq_along(plan$rules)) plan$rules[[i]]$check <- capture
+    expect_true(validate_data(plan, data)$valid)
+    expect_identical(received[["Items/sheet_position"]], list(position = 1L))
+    expect_identical(received[["Items/item/mandatory"]], list())
+    expect_identical(received[["Items/item/pattern"]], list(pattern = "^[0-9]{4}$"))
+    expect_equal(received[["Items/item/sequence"]],
+      list(start = 1L, group_by = list("batch", "group"), pattern = "^[0-9]{4}$"))
+  }
+})

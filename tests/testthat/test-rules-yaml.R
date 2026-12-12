@@ -22,6 +22,141 @@ test_that("generated validation files are compact and round-trip the plan", {
   expect_identical(actual$rules_version, "1")
 })
 
+test_that("sheet rules require a flat YAML sequence of distinct fields on their sheet", {
+  model <- fixture_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_rule <- function(id, declaration) {
+    writeLines(c(
+      'schema_version: "1.0.0"',
+      'rules_version: "1"',
+      'model: {id: fixture, version: "1"}',
+      'stages:',
+      '  structure: {}',
+      '  content:',
+      paste0("    ", id, ": ", declaration)
+    ), path)
+  }
+
+  for (control in c("primary_key_unique", "unique_key", "at_least_one")) {
+    id <- paste("Observations", control, sep = "/")
+    for (invalid in c("[]", "unit", "{value: {first: unit}}", "[unit, [amount]]",
+        "[unit, 1]", "[null]", "['']", "[unit, unit]", "[unit, unknown]", "[title]")) {
+      # title exists on Cover only.
+      write_rule(id, invalid)
+      expect_error(read_validation_plan_from_rulesets(path, model), id, fixed = TRUE)
+    }
+    write_rule(id, "[unit]")
+    expect_s3_class(read_validation_plan_from_rulesets(path, model), "validation_plan")
+
+    write_rule(id, "{value: [unit, amount], severity: warning}")
+    plan <- read_validation_plan_from_rulesets(path, model)
+    expect_named(plan$rules[[1L]]$key_fields, c("Observations.unit", "Observations.amount"))
+  }
+})
+
+test_that("parent_key requires the name of an existing parent sheet in the YAML", {
+  model <- upstream_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_validation_rules(model, path)
+  change_rules(path, function(doc) {
+    doc$stages$content[["Samples/parent_key"]]$value$sheet <- NULL
+    doc
+  })
+  expect_error(read_validation_plan_from_rulesets(path, model),
+    "Samples/parent_key: missing value.sheet", fixed = TRUE)
+
+  change_rules(path, function(doc) {
+    doc$stages$content[["Samples/parent_key"]]$value$sheet <- "MissingSheet"
+    doc
+  })
+  expect_error(read_validation_plan_from_rulesets(path, model),
+    "Samples/parent_key: unknown parent sheet: MissingSheet", fixed = TRUE)
+})
+
+test_that("parent_key fields must be distinct field names on the child sheet", {
+  model <- upstream_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_validation_rules(model, path)
+  id <- "Samples/parent_key"
+  lines <- readLines(path)
+  entry <- startsWith(lines, paste0("    ", id, ":"))
+  load_fields <- function(fields_yaml) {
+    lines[entry] <- paste0("    ", id, ": {value: {sheet: Observations, fields: ", fields_yaml, "}}")
+    writeLines(lines, path)
+    read_validation_plan_from_rulesets(path, model)
+  }
+
+  for (invalid in c("[]", "station", "{first: station}", "[station, [observation_id]]",
+      "[station, null]", "[station, station]", "[station, missing_field]", "[station, quality]")) {
+    # quality is on the parent Observations sheet only.
+    expect_error(load_fields(invalid), id, fixed = TRUE)
+  }
+  plan <- load_fields("[station, observation_id]")
+  rule <- plan$rules[[match(id, vapply(plan$rules, `[[`, character(1), "id"))]]
+  expect_named(rule$key_fields, c("Samples.station", "Samples.observation_id"))
+})
+
+test_that("required_field must name a companion on the target sheet in the YAML", {
+  model <- upstream_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_validation_rules(model, path)
+  change_rules(path, function(doc) {
+    # sample_no exists on Samples, but the rule targets Observations.
+    doc$stages$content[["Observations/unit/required_field"]] <- "sample_no"
+    doc
+  })
+  expect_error(read_validation_plan_from_rulesets(path, model),
+    "Observations/unit/required_field: unknown companion field on Observations: sample_no",
+    fixed = TRUE)
+})
+
+test_that("pattern must be a valid PCRE expression when loading the YAML", {
+  model <- fixture_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_validation_rules(model, path)
+  change_rules(path, function(doc) {
+    doc$stages$content[["Observations/id/pattern"]] <- "["
+    doc
+  })
+  expect_error(read_validation_plan_from_rulesets(path, model),
+    "Observations/id/pattern: invalid value", fixed = TRUE)
+
+  change_rules(path, function(doc) {
+    doc$stages$content[["Observations/id/pattern"]] <- "(?<=S)[0-9]+"
+    doc
+  })
+  expect_s3_class(read_validation_plan_from_rulesets(path, model), "validation_plan")
+})
+
+test_that("enum requires a nonempty YAML sequence, even for one allowed value", {
+  model <- fixture_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_validation_rules(model, path)
+  id <- "Observations/unit/enum"
+  lines <- readLines(path)
+  entry <- startsWith(lines, paste0("    ", id, ":"))
+  write_enum <- function(declaration) {
+    lines[entry] <- paste0("    ", id, ": ", declaration)
+    writeLines(lines, path)
+  }
+
+  for (invalid in c("[]", "cm", "{value: {unit: cm}}")) {
+    write_enum(invalid)
+    expect_error(read_validation_plan_from_rulesets(path, model),
+      "Observations/unit/enum: expected a nonempty list", fixed = TRUE)
+  }
+
+  for (invalid in c("[[1]]", "[cm, [m]]", "{value: [cm, {unit: m}]}", "[null]")) {
+    write_enum(invalid)
+    expect_error(read_validation_plan_from_rulesets(path, model),
+      "Observations/unit/enum: expected a scalar", fixed = TRUE)
+  }
+  for (valid in c("[cm]", "{value: [cm, m], ignore_case: false}")) {
+    write_enum(valid)
+    expect_s3_class(read_validation_plan_from_rulesets(path, model), "validation_plan")
+  }
+})
+
 test_that("parameterless generated rules use empty mappings or just severity", {
   paths <- rule_paths()
   on.exit(unlink(dirname(paths[[1L]]), recursive = TRUE))
@@ -78,6 +213,45 @@ test_that("regeneration uses the current model's enum case setting", {
   })
   loaded <- read_validation_plan_from_rulesets(generated, default)
   expect_identical(loaded$rules, create_validation_plan(default)$rules)
+})
+
+test_that("reference validates its lookup ID and matching mode when loading YAML", {
+  model <- fixture_model()
+  path <- withr::local_tempfile(fileext = ".yaml")
+  write_validation_rules(model, path)
+  lines <- readLines(path)
+  id <- "Observations/site/reference"
+  entry <- startsWith(lines, paste0("    ", id, ":"))
+  load_reference <- function(settings) {
+    lines[entry] <- paste0("    ", id, ": {value: {", settings, "}}")
+    writeLines(lines, path)
+    read_validation_plan_from_rulesets(path, model)
+  }
+
+  for (settings in c("matching: exact", "id: null", "id: 42", "id: [code_lists/sites/code]",
+      "id: sites/code", "id: code_lists//code", "id: code_lists/sites/code/",
+      "id: code_lists/2sites/code", "id: code_lists/sites/site code")) {
+    expect_error(load_reference(settings), paste0(id, ": invalid value.id"), fixed = TRUE)
+  }
+
+  key <- "code_lists/refs_admin.sites-v2/site_code"
+  settings <- paste0("id: ", key)
+  for (invalid in c("typo", "ex", "null", "[exact, name]")) {
+    expect_error(load_reference(paste0(settings, ", matching: ", invalid)),
+      paste0(id, ": value.matching must be exact or name"), fixed = TRUE)
+  }
+
+  data <- fixture_data()
+  data$Observations$site <- c("NORTH PORT", "PORT NORTH")
+  catalogues <- stats::setNames(list(list(values = "NORTH PORT")), key)
+  reference_rows <- function(settings) {
+    result <- validate_data(load_reference(settings), data, catalogues)
+    expect_true(result$complete)
+    result$findings$row[result$findings$rule_id == id]
+  }
+  expect_identical(reference_rows(settings), 2L)
+  expect_identical(reference_rows(paste0(settings, ", matching: exact")), 2L)
+  expect_identical(reference_rows(paste0(settings, ", matching: name")), integer())
 })
 
 test_that("generated reference case settings follow the resolved catalogue", {
@@ -213,7 +387,27 @@ test_that("changed model values require regenerating the concrete rules", {
                    "Observations/amount/minimum")
 })
 
-test_that("loading executes exactly the saved rules without calling the generator", {
+test_that("declaration checks run only when loading the saved plan", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  model <- fixture_model()
+  calls <- character()
+  record_check <- function(entry, rule, context) {
+    calls <<- c(calls, rule$id)
+    entry
+  }
+  local_mocked_bindings(check_rule_structure_sheet_column_count = record_check,
+    check_rule_content_enum = record_check)
+
+  write_validation_rules(model, path)
+  expect_length(calls, 0L)
+  plan <- read_validation_plan_from_rulesets(path, model)
+  expected <- c("Observations/sheet_column_count", "Observations/unit/enum")
+  expect_identical(calls, expected)
+  for (i in 1:2) expect_true(validate_data(plan, fixture_data(), fixture_references())$valid)
+  expect_identical(calls, expected)
+})
+
+test_that("a loaded plan executes the saved rules with callbacks bound at load time", {
   paths <- rule_paths()
   on.exit(unlink(dirname(paths[[1L]]), recursive = TRUE))
   change_rules(paths, function(document) {
@@ -222,6 +416,7 @@ test_that("loading executes exactly the saved rules without calling the generato
   })
   local_mocked_bindings(create_validation_plan = function(...) stop("unexpected generation"))
   plan <- read_validation_plan_from_rulesets(paths, fixture_model())
+  local_mocked_bindings(validation_callback_name = function(...) stop("unexpected callback lookup"))
   data <- fixture_data()
   result <- validate_data(plan, data)
   findings <- declared_findings(result)
@@ -467,4 +662,54 @@ test_that("generation preserves business files and loading rejects mixed rule ve
   expect_error(read_validation_plan_from_rulesets(character(), model), "explicit YAML filenames")
   expect_error(read_validation_plan_from_rulesets(generated, model, checks = list(total = 1)),
                "checks must contain functions")
+})
+
+test_that("saved numeric and companion bounds execute with the declared inclusivity", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  for (kind in c("minimum", "maximum", "minimum_field", "maximum_field")) {
+    by_field <- endsWith(kind, "_field")
+    lower <- startsWith(kind, "minimum")
+    limit <- if (by_field) "limit" else 2
+    for (exclusive in c(FALSE, TRUE)) {
+      definition <- form.model::form_definition(field_model("number"))
+      bound <- if (by_field) list(field = limit) else list(value = limit)
+      bound$exclusive <- exclusive
+      definition$sheets$Values$fields$value[[kind]] <- if (exclusive) bound else limit
+      definition$sheets$Values$fields$limit <- list(type = "number")
+      model <- form.model::as_form_model(definition)
+      write_validation_rules(model, path, overwrite = TRUE)
+      id <- paste0("Values/value/", kind)
+      entry <- read_rules_yaml(path)$stages$content[[id]]
+      if (exclusive) expect_identical(entry, list(value = limit, exclusive = TRUE))
+      else expect_equal(entry, limit)
+      data <- list(Values = data.frame(value = c(1, 2, 3), limit = c(2, 2, 2)))
+      expected <- if (lower) 1L else 3L
+      if (exclusive) expected <- sort(c(expected, 2L))
+      for (plan in list(create_validation_plan(model), read_validation_plan_from_rulesets(path, model))) {
+        findings <- validate_data(plan, data)$findings
+        expect_identical(findings$row[findings$rule_id == id], expected)
+      }
+    }
+  }
+})
+
+test_that("the generated YAML controls whether equality is allowed at execution", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  model <- field_model("integer", list(minimum = 2L))
+  write_validation_rules(model, path)
+  id <- "Values/value/minimum"
+  for (exclusive in c(TRUE, FALSE)) {
+    change_rules(path, function(document) {
+      document$stages$content[[id]] <- list(value = 2L, exclusive = exclusive)
+      document
+    })
+    plan <- read_validation_plan_from_rulesets(path, model)
+    result <- validate_data(plan, list(Values = data.frame(value = 2L)))
+    expect_identical(result$valid, !exclusive)
+  }
+  change_rules(path, function(document) {
+    document$stages$content[[id]]$exclusive <- "true"
+    document
+  })
+  expect_error(read_validation_plan_from_rulesets(path, model), "exclusive must be true or false")
 })

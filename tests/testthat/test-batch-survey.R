@@ -1,4 +1,4 @@
-test_that('a survey batch freezes inputs and prepares reports from saved results', {
+test_that('a saved survey batch can bind its generated callbacks and prepare reports', {
   root <- withr::local_tempdir()
   input_dir <- file.path(root, 'input')
   dir.create(input_dir)
@@ -10,7 +10,12 @@ test_that('a survey batch freezes inputs and prepares reports from saved results
     'registries/contacts/email' = list(values = 'survey@example.org'))
   files <- data.frame(path = source, relative = '2026/survey.xlsx', job = 'survey', year = '2026')
   jobs <- data.frame(id = 'survey', resource = 'survey', plan = 'survey')
-  bundles <- list(survey = list(plans = list(survey = create_validation_plan(model)), references = references))
+  survey_plan <- create_validation_plan(model)
+  survey_plan$rules <- lapply(survey_plan$rules, function(rule) {
+    rule$check <- NULL
+    rule
+  })
+  bundles <- list(survey = list(plans = list(survey = survey_plan), references = references))
   plan <- write_validation_batch_plan(files, jobs, bundles, file.path(root, 'batch'),
     group_columns = 'year', metadata = list(private_note = 'private-test-value'))
   state <- validate_batch(plan)

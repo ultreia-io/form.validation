@@ -7,14 +7,40 @@
 rule_content_reference(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{field} identifies the field, \code{id} identifies the rule and
-\code{cells} supplies eligible original values and physical coordinates.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{\code{references} supplies the catalogue lookup and its aliases.
-\code{cache} stores the index used for matching.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
+`-- sheet   Worksheet name}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+└── sheet   Worksheet name}}
 
-\item{parameters}{\code{value$id} identifies the lookup and \code{value$matching}
-selects the matching policy. \code{ignore_case} defaults to \code{TRUE}.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- eligible   Positions of supplied, correctly typed cells in original
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── eligible   Positions of supplied, correctly typed cells in original
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}
+
+\code{inputs$id} is the full rule ID from the YAML.}
+
+\item{context}{\code{references} contains the catalogue lookups. For a direct call, supply
+the lookup named in \code{id} and a \code{cache} environment.}
+
+\item{parameters}{\tabular{llll}{
+   Parameter \tab Required \tab Default \tab Description \cr
+   \code{id} \tab Yes \tab — \tab Catalogue lookup to search, in the form \code{catalogue/table/lookup}. \cr
+   \code{matching} \tab No \tab \code{"exact"} \tab Use \code{"exact"} for whole values or \code{"name"} to match words in a different order. \cr
+   \code{ignore_case} \tab No \tab \code{TRUE} \tab Ignore case when comparing text. \cr
+}}
 }
 \value{
 Findings for zero or multiple matches. Signals incomplete validation
@@ -23,9 +49,9 @@ when a required lookup is absent.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/reference} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/reference: \{value: \{id: <catalogue>/<table>/<lookup>, matching: <matching_method>\}\}}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
@@ -37,8 +63,8 @@ Generated rule ID \verb{<sheet_name>/<field_name>/reference} in the \code{conten
       ignore_case: false
 }\if{html}{\out{</div>}}
 
-The rule looks up the station code in the stations catalogue. A code with
-zero or multiple matches produces a finding.
+A station code produces a finding if it matches zero or multiple records in the
+stations table.
 }
 
 \keyword{internal}

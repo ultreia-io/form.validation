@@ -7,12 +7,39 @@
 rule_content_pattern(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{field} provides the field type. \code{cells} supplies eligible
-positions, original values and physical coordinates.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{Unused.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
++-- sheet   Worksheet name
+`-- type    Declared field type}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+├── sheet   Worksheet name
+└── type    Declared field type}}
 
-\item{parameters}{\code{value} is the regular expression.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- eligible   Positions of supplied, correctly typed cells in original
++-- values     Comparison values in eligible-cell order
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── eligible   Positions of supplied, correctly typed cells in original
+├── values     Comparison values in eligible-cell order
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
+
+\item{parameters}{\tabular{llll}{
+   Parameter \tab Required \tab Default \tab Description \cr
+   \code{pattern} \tab Yes \tab — \tab Regular expression the submitted text must match. \cr
+}}
 }
 \value{
 Findings at eligible cells whose values fail to match.
@@ -20,13 +47,13 @@ Findings at eligible cells whose values fail to match.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/pattern} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/pattern: '<regular_expression>'}
 }
 \details{
 For datetimes, the pattern uses the original text or a UTC
 representation of a typed timestamp.
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
@@ -34,7 +61,7 @@ representation of a typed timestamp.
     Metadata/submission/pattern: "^[0-9]\{3\}$"
 }\if{html}{\out{</div>}}
 
-\code{"007"} passes. \code{"7A0"} produces a finding.
+\code{"007"} passes, while \code{"7A0"} produces a finding.
 }
 
 \keyword{internal}

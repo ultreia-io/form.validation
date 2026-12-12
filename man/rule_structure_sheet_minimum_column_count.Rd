@@ -2,27 +2,33 @@
 % Please edit documentation in R/rules-structure.R
 \name{rule_structure_sheet_minimum_column_count}
 \alias{rule_structure_sheet_minimum_column_count}
-\title{Check the minimum worksheet width}
+\title{Check the minimum number of worksheet columns}
 \usage{
 rule_structure_sheet_minimum_column_count(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the fixed-cell worksheet.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{\code{data} supplies its worksheet grid.}
+\ifelse{latex}{\preformatted{inputs$target
+`-- sheet   Worksheet name from the YAML rule ID}}{\preformatted{inputs$target
+└── sheet   Worksheet name from the YAML rule ID}}}
 
-\item{parameters}{\code{value} is the minimum number of columns.}
+\item{context}{\code{data} contains the submitted worksheets, indexed by name.}
+
+\item{parameters}{\tabular{llll}{
+   Parameter \tab Required \tab Default \tab Description \cr
+   \code{minimum_column_count} \tab Yes \tab — \tab Minimum number of worksheet columns. \cr
+}}
 }
 \value{
-A finding if the grid has too few columns, or \code{NULL}.
+A finding if the worksheet has too few columns, or \code{NULL}.
 }
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/sheet_minimum_column_count} in the \code{structure}
-stage.
+\strong{Rule format:} \verb{<sheet_name>/sheet_minimum_column_count: <minimum_column_count>}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
@@ -30,7 +36,7 @@ stage.
     Metadata/sheet_minimum_column_count: 3
 }\if{html}{\out{</div>}}
 
-A Metadata grid that ends at column B receives a finding. The model declares
+A Metadata sheet ending at column B produces a finding because the model declares
 cells through column C.
 }
 

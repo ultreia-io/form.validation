@@ -7,22 +7,25 @@
 rule_content_row_count(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the table worksheet.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{\code{data} supplies its worksheet grid. \code{sheets} supplies the
-layout and its first data row.}
+\ifelse{latex}{\preformatted{inputs$target
+`-- sheet   Worksheet name from the YAML rule ID}}{\preformatted{inputs$target
+└── sheet   Worksheet name from the YAML rule ID}}}
 
-\item{parameters}{Unused.}
+\item{context}{\code{data} contains the worksheet. Its layout in \code{sheets} gives the first data row.}
+
+\item{parameters}{This rule takes no parameters.}
 }
 \value{
-An informational finding with the row count after the preamble.
+An informational finding with the number of rows from the first data row onward.
 }
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/row_count} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/row_count: \{\}}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:

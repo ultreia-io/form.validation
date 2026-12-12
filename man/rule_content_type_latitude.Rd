@@ -7,12 +7,32 @@
 rule_content_type_latitude(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{field} identifies the field. \code{cells} supplies the original
-values, their physical coordinates and the mask of filled cells.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{Unused.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
+`-- sheet   Worksheet name}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+└── sheet   Worksheet name}}
 
-\item{parameters}{Unused. This rule takes no value.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- filled     TRUE for each supplied value
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── filled     TRUE for each supplied value
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
+
+\item{parameters}{This rule takes no parameters.}
 }
 \value{
 Findings for supplied values that fail the type check.
@@ -27,9 +47,9 @@ Positive values indicate north and negative values indicate south.
 Four decimal places are recommended for reporting. The rule accepts any
 decimal precision and checks the numeric value and its range.
 
-Generated rule ID \verb{<sheet_name>/<field_name>/type_latitude}.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/type_latitude: \{\}}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
@@ -37,7 +57,7 @@ Generated rule ID \verb{<sheet_name>/<field_name>/type_latitude}.
     Observations/latitude/type_latitude: \{\}
 }\if{html}{\out{</div>}}
 
-\code{-20.5} passes. \code{91} produces a type finding.
+\code{-20.5} passes, while \code{91} produces a type finding.
 }
 
 \keyword{internal}

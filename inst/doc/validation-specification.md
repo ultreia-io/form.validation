@@ -92,6 +92,10 @@ Content rules follow the same sheet order. Each table’s block starts with its 
 
 The generated ruleset records the checks derived from the form model. The supplied form model locates fields in the input. The YAML specifies the checks to execute. The first segment of a rule ID is the worksheet name. In a field rule ID, the second segment is the field name. Use `<sheet_name>/<check>` for a worksheet and `<sheet_name>/<field_name>/<check>` for one of its fields.
 
+In a generated callback, `inputs$target$sheet` is the worksheet name. For a field rule, `inputs$target$field` is the field name within that sheet and `inputs$target$id` is its full model ID. The executor supplies the submitted values and their worksheet coordinates separately in `inputs$cells`.
+
+In R, the callback receives its settings directly in `parameters`. For example, an enumeration reads `parameters$allowed_values`, and a sequence reads `parameters$start`, `parameters$group_by` and the optional `parameters$pattern`. The R reference lists the parameter names for each rule.
+
 Table: Syntax of a generated rule entry
 
 | Property      | Required | Purpose                                                       |
@@ -99,6 +103,7 @@ Table: Syntax of a generated rule entry
 | `value`       | Conditional | Carries the parameter when the rule needs one.               |
 | `severity`    | No       | Records the generated severity. The default is `error`.       |
 | `ignore_case` | No       | Records case-sensitive matching from the model or catalogue lookup. |
+| `exclusive`   | No       | Rejects equality for numeric and companion-field bounds when `true`. The default is `false`. |
 
 The generated YAML records the rule IDs, order, values, severities and case settings used at execution. After changing a constraint, change its model declaration and regenerate the rules. See [Reference matching](#reference-matching) for how case settings are resolved.
 
@@ -146,13 +151,23 @@ Table: Field types and constraints — generated under `stages.content`
 | `reference` | [`S/F/reference`](reference/rule_content_reference.html) | The value matches a catalogue record using the resolved lookup’s matching and case settings. The binding supplies the severity. |
 | `minimum` | [`S/F/minimum`](reference/rule_content_minimum.html) | The value is greater than or equal to the lower bound. |
 | `maximum` | [`S/F/maximum`](reference/rule_content_maximum.html) | The value is less than or equal to the upper bound. |
+| `minimum_field` | [`S/F/minimum_field`](reference/rule_content_minimum_field.html) | The value is greater than or equal to the named field’s value in the same record. |
 | `maximum_field` | [`S/F/maximum_field`](reference/rule_content_maximum_field.html) | The value is less than or equal to the named field’s value in the same record. |
 | `pattern` | [`S/F/pattern`](reference/rule_content_pattern.html) | The text matches the regular expression. |
 | `sequence` | [`S/F/sequence`](reference/rule_content_sequence.html) | Numbering starts at `start` and advances by one in sheet order within each `group_by` combination. |
 
+Bounds include equality by default. The generated rule carries `exclusive: true` when the model requires a strict comparison. For a field bound, `value` names the companion field on the same sheet.
+
+```yaml
+stages:
+  content:
+    Samples/minimum_length/minimum: {value: 0, exclusive: true}
+    Samples/maximum_length/minimum_field: {value: minimum_length, exclusive: true}
+```
+
 ### 6.2 Content checks {#generated-field-checks}
 
-The content stage covers checks on fields and checks on rows or keys. Field rule IDs follow `<sheet_name>/<field_name>/<check>`. The check names follow the model declarations for `mandatory`, `required_field`, `enum`, `minimum`, `maximum`, `maximum_field`, `pattern`, `unique`, `sequence` and `reference`.
+The content stage covers checks on fields and checks on rows or keys. Field rule IDs follow `<sheet_name>/<field_name>/<check>`. The check names follow the model declarations for `mandatory`, `required_field`, `enum`, `minimum`, `maximum`, `minimum_field`, `maximum_field`, `pattern`, `unique`, `sequence` and `reference`.
 
 #### Type checks {#field-type-checks}
 
@@ -229,6 +244,19 @@ content:
       start: 1
       group_by: [station, observation_id]
 ```
+
+When a text field declares a pattern, the generator also writes it into the sequence settings. For example, a four-digit item number generates:
+
+```yaml
+content:
+  Items/item/sequence:
+    value:
+      start: 1
+      group_by: [batch]
+      pattern: '^[0-9]{4}$'
+```
+
+The sequence compares only values that match its pattern. A row still occupies its position in the group if its value fails the pattern. The separate `Items/item/pattern` rule reports the format issue. Omitting `value.pattern` disables this filter for the sequence.
 
 ### 6.6 Generated table observations {#table-observations}
 

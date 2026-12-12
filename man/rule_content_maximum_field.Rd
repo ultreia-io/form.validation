@@ -2,30 +2,54 @@
 % Please edit documentation in R/rules-content.R
 \name{rule_content_maximum_field}
 \alias{rule_content_maximum_field}
-\title{Compare a value with its companion field on the same row}
+\title{Check an upper bound supplied by another field}
 \usage{
 rule_content_maximum_field(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{field} identifies the field. \code{cells} supplies eligible
-positions, comparison values and physical coordinates.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{\code{fields} resolves the companion field. The worksheet data,
-options and cache supply its prepared values.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
+`-- sheet   Worksheet name}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+└── sheet   Worksheet name}}
 
-\item{parameters}{\code{value} names the companion that supplies the inclusive
-upper bound.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- eligible   Positions of supplied, correctly typed cells in original
++-- values     Comparison values in eligible-cell order
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── eligible   Positions of supplied, correctly typed cells in original
+├── values     Comparison values in eligible-cell order
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{\code{\link[=validate_data]{validate_data()}} supplies the companion field in \code{fields} and its
+values from the same worksheet.}
+
+\item{parameters}{\tabular{llll}{
+   Parameter \tab Required \tab Default \tab Description \cr
+   \code{companion_field} \tab Yes \tab — \tab Field on the same sheet that supplies the upper bound. \cr
+   \code{exclusive} \tab No \tab \code{FALSE} \tab Reject values equal to the bound. \cr
+}}
 }
 \value{
-Findings where both values are eligible and the field exceeds its
-companion.
+Findings for eligible pairs of values that violate the bound.
 }
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/maximum_field} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/maximum_field: <upper_bound_field_name>}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:

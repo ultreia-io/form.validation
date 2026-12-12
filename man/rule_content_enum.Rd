@@ -2,18 +2,45 @@
 % Please edit documentation in R/rules-content.R
 \name{rule_content_enum}
 \alias{rule_content_enum}
-\title{Check membership in the allowed values}
+\title{Check that each value is in the allowed list}
 \usage{
 rule_content_enum(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{field} provides the field type. \code{cells} provides typed
-comparison values, eligible positions and physical coordinates.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{Unused.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
++-- sheet   Worksheet name
+`-- type    Declared field type}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+├── sheet   Worksheet name
+└── type    Declared field type}}
 
-\item{parameters}{\code{value} lists the allowed values. \code{ignore_case} defaults to
-\code{TRUE} for text comparisons.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- eligible   Positions of supplied, correctly typed cells in original
++-- values     Comparison values in eligible-cell order
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── eligible   Positions of supplied, correctly typed cells in original
+├── values     Comparison values in eligible-cell order
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
+
+\item{parameters}{\tabular{llll}{
+   Parameter \tab Required \tab Default \tab Description \cr
+   \code{allowed_values} \tab Yes \tab — \tab Allowed values. \cr
+   \code{ignore_case} \tab No \tab \code{TRUE} \tab Ignore case when comparing text. \cr
+}}
 }
 \value{
 Findings at eligible cells whose values are outside the enumeration.
@@ -21,9 +48,9 @@ Findings at eligible cells whose values are outside the enumeration.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/enum} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/enum: [<allowed_value>, ...]}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
@@ -31,7 +58,7 @@ Generated rule ID \verb{<sheet_name>/<field_name>/enum} in the \code{content} st
     Observations/quality/enum: [1, 2, 3]
 }\if{html}{\out{</div>}}
 
-Quality code \code{2} passes. Quality code \code{4} produces a finding.
+Quality code \code{2} passes, while code \code{4} produces a finding.
 }
 
 \keyword{internal}

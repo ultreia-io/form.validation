@@ -142,6 +142,30 @@ rule_content_in_atlantic_ocean <- function(inputs, context, parameters) {
 The engine supplies `parameters$sheet` from the rule ID and adds the rule's
 severity to the findings. This callback uses the polygon already loaded in R.
 
+Try the callback on the point at latitude 15 and longitude 60 in worksheet
+row 3. Each field supplies one eligible value. This rule gets its sheet name
+from `parameters` and uses no additional context.
+
+```{r call-callback, eval=FALSE}
+finding <- rule_content_in_atlantic_ocean(
+  inputs = list(
+    latitude = list(original = list(15), eligible = 1L, rows = 3L),
+    longitude = list(original = list(60), eligible = 1L, rows = 3L)
+  ),
+  context = list(),
+  parameters = list(sheet = "Positions")
+)
+```
+
+```{r show-callback-finding, eval=FALSE}
+finding[c("sheet", "row", "message")]
+```
+
+```text
+      sheet row                            message
+1 Positions   3 Position is outside the test area.
+```
+
 ## 4. Run and check the rule
 
 > Confirm that an outside point produces a finding at the expected row.

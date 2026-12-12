@@ -7,11 +7,15 @@
 rule_structure_sheet_present(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the required worksheet.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{\code{data} is the named list of supplied worksheet grids.}
+\ifelse{latex}{\preformatted{inputs$target
+`-- sheet   Worksheet name from the YAML rule ID}}{\preformatted{inputs$target
+└── sheet   Worksheet name from the YAML rule ID}}}
 
-\item{parameters}{Unused. This rule takes no value.}
+\item{context}{\code{data} contains the submitted worksheets, indexed by name.}
+
+\item{parameters}{This rule takes no parameters.}
 }
 \value{
 A finding for an absent sheet, or \code{NULL}.
@@ -19,9 +23,9 @@ A finding for an absent sheet, or \code{NULL}.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/sheet_present} in the \code{structure} stage.
+\strong{Rule format:} \verb{<sheet_name>/sheet_present: \{\}}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
@@ -29,7 +33,7 @@ Generated rule ID \verb{<sheet_name>/sheet_present} in the \code{structure} stag
     Metadata/sheet_present: \{\}
 }\if{html}{\out{</div>}}
 
-An input that omits the Metadata sheet receives a finding.
+A missing Metadata sheet produces a finding.
 }
 
 \keyword{internal}

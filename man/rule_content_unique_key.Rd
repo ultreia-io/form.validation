@@ -2,18 +2,34 @@
 % Please edit documentation in R/rules-content.R
 \name{rule_content_unique_key}
 \alias{rule_content_unique_key}
-\title{Check unique-key uniqueness}
+\title{Check for duplicate unique keys}
 \usage{
 rule_content_unique_key(inputs, context, parameters)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the table and \code{key_fields} gives its ordered
-field definitions. \code{kind} identifies the unique-key check.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{The worksheet data, field definitions and options prepare the
-key values. \code{cache} stores the prepared keys.}
+\ifelse{latex}{\preformatted{inputs
++-- target
+|   `-- sheet   Worksheet name from the YAML rule ID
++-- key_fields   Unique-key fields in declaration order
+|   `-- [[i]]   One field definition
+|       `-- id   Full field ID (sheet.field)
+`-- kind         Control name (unique_key)}}{\preformatted{inputs
+├── target
+│   └── sheet   Worksheet name from the YAML rule ID
+├── key_fields   Unique-key fields in declaration order
+│   └── [[i]]   One field definition
+│       └── id   Full field ID (sheet.field)
+└── kind         Control name (unique_key)}}}
 
-\item{parameters}{\code{value} lists the unique-key field names in key order.}
+\item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data, field definitions and
+\code{cache} used to compare keys.}
+
+\item{parameters}{\tabular{llll}{
+   Parameter \tab Required \tab Default \tab Description \cr
+   \code{fields} \tab Yes \tab — \tab Unique-key field names in key order. \cr
+}}
 }
 \value{
 A finding for every row with a duplicate complete, correctly typed
@@ -22,9 +38,9 @@ key.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/unique_key} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/unique_key: [<field_name>, ...]}
 }
-\section{Example}{
+\section{YAML declaration}{
 
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
@@ -32,8 +48,8 @@ Generated rule ID \verb{<sheet_name>/unique_key} in the \code{content} stage.
     Notes/unique_key: ["station", "observation_id", "category"]
 }\if{html}{\out{</div>}}
 
-Two rows with the same station, observation ID and category produce two
-findings. Rows with a missing category do not participate in this comparison.
+Two rows with the same station, observation ID and category each produce a finding
+when all three fields are filled.
 }
 
 \keyword{internal}

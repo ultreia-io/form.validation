@@ -10,7 +10,8 @@
 #' @keywords internal
 create_generated_rule_descriptor <- function(id, kind, severity = "error", sheet = NULL, field = NULL,
                         stage = "content") {
-  list(id = id, kind = kind, stage = stage, severity = severity, sheet = sheet, field = field)
+  list(id = id, kind = kind, stage = stage, severity = severity, sheet = sheet, field = field,
+    check = resolve_generated_callback(stage, kind))
 }
 
 #' Group rules into structure and content stages

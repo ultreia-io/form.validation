@@ -80,7 +80,16 @@ read_batch_resources <- function(plan, key) {
   path <- file.path(plan$directory, resource$file)
   if (!file.exists(path) || !identical(form.model::compute_file_sha256(path), resource$sha256))
     stop("Frozen validation resources changed: ", key, call. = FALSE)
-  readRDS(path)
+  bundle <- readRDS(path)
+  bundle$plans <- lapply(bundle$plans, function(validation_plan) {
+    validation_plan$rules <- lapply(validation_plan$rules, function(rule) {
+      if (is.null(rule$check) && rule$kind != "custom")
+        rule$check <- resolve_generated_callback(rule$stage, rule$kind)
+      rule
+    })
+    validation_plan
+  })
+  bundle
 }
 
 #' Acquire an exclusive local batch lock

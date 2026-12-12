@@ -23,17 +23,20 @@ validation_callback_name <- function(stage, control) {
   paste("rule", stage, control, sep = "_")
 }
 
+resolve_generated_callback <- function(stage, control) {
+  name <- validation_callback_name(stage, control)
+  get(name, envir = environment(validation_callback_name), mode = "function", inherits = FALSE)
+}
+
 run_generated_rule <- function(rule, context) {
-  name <- validation_callback_name(rule$stage, rule$kind)
-  callback <- get(name, envir = environment(validation_callback_name), inherits = FALSE)
   parameters <- list(value = rule$value, ignore_case = rule$ignore_case)
-  inputs <- rule[setdiff(names(rule), names(parameters))]
+  inputs <- rule[setdiff(names(rule), c("check", names(parameters)))]
   if (!is.null(rule$field)) {
     inputs$field <- context$fields[[rule$field]]
     inputs$cells <- if (rule$kind %in% c(names(validation_type_checks), "mandatory", "required_field"))
       get_filled_field_cells(inputs$field, context) else get_prepared_field_cells(inputs$field, context)
   }
-  callback(inputs, context, parameters)
+  rule$check(inputs, context, parameters)
 }
 
 get_filled_field_cells <- function(field, context) {

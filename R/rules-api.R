@@ -154,7 +154,7 @@ create_validation_plan <- function(model, rules = list()) {
       }
       unsupported <- setdiff(names(field),
                              c("id", "name", "sheet", "location", "row", "column", "type",
-                               "mandatory", "enum", "enum_ignore_case", "minimum", "maximum", "maximum_field",
+                               "mandatory", "enum", "enum_ignore_case", "minimum", "maximum", "minimum_field", "maximum_field",
                                "pattern", "sequence", "unique",
                                "reference", "required_field"))
       if (length(unsupported)) stop("Unsupported constraints: ", paste(unsupported, collapse = ", "), call. = FALSE)
@@ -163,7 +163,7 @@ create_validation_plan <- function(model, rules = list()) {
       }
       kinds <- c(if (field$mandatory || field$name %in% primary_key) "mandatory",
                  if (!is.null(field$required_field)) "required_field", type_rule,
-                 intersect(c("reference", "enum", "minimum", "maximum", "maximum_field", "pattern", "sequence", "unique"),
+                 intersect(c("reference", "enum", "minimum", "maximum", "minimum_field", "maximum_field", "pattern", "sequence", "unique"),
                            names(field)))
       for (kind in kinds) {
         if (kind == "unique" && !isTRUE(field$unique)) next
@@ -177,8 +177,13 @@ create_validation_plan <- function(model, rules = list()) {
           if (is.null(lookup)) stop("Resolve named lookups before generating rules: ", field$id, call. = FALSE)
           rule$ignore_case <- lookup$ignore_case
           rule$value <- list(id = key, matching = lookup$matching)
+        } else if (kind %in% bound_controls && is.list(field[[kind]])) {
+          bound <- field[[kind]]
+          rule$value <- if (kind %in% c("minimum_field", "maximum_field")) bound$field else bound$value
+          if (isTRUE(bound$exclusive)) rule$exclusive <- TRUE
         } else if (generated_rule_requires_value(kind)) {
           rule$value <- field[[kind]]
+          if (kind == "sequence" && !is.null(field$pattern)) rule$value$pattern <- field$pattern
           if (kind == "enum") rule$ignore_case <- field$enum_ignore_case
         }
         generated[[length(generated) + 1L]] <- rule

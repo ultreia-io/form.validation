@@ -21,10 +21,10 @@
 #' data rows as an informational finding.
 #' @keywords internal
 rule_content_row_count <- function(inputs, context, parameters) {
-  grid <- context$data[[inputs$sheet]]
-  layout <- context$sheets[[inputs$sheet]]$layout
+  grid <- context$data[[inputs$target$sheet]]
+  layout <- context$sheets[[inputs$target$sheet]]$layout
   count <- max(0L, nrow(grid) - layout$start_row + 1L)
-  create_validation_finding("Number of data rows in the table.", sheet = inputs$sheet,
+  create_validation_finding("Number of data rows in the table.", sheet = inputs$target$sheet,
     value = count)
 }
 
@@ -55,6 +55,15 @@ rule_content_primary_key_unique <- function(inputs, context, parameters) {
   run_primary_key(c(inputs, parameters), context)
 }
 
+check_key_fields <- function(entry, rule, context) {
+  check_rule_options(entry, rule)
+  check_rule_field_names(entry$value, rule$id)
+  entry$key_fields <- resolve_rule_fields(entry$value, rule$sheet, context$fields, rule$id)
+  entry
+}
+
+check_rule_content_primary_key_unique <- check_key_fields
+
 #' Check unique-key uniqueness
 #'
 #' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
@@ -81,6 +90,8 @@ rule_content_primary_key_unique <- function(inputs, context, parameters) {
 rule_content_unique_key <- function(inputs, context, parameters) {
   run_primary_key(c(inputs, parameters), context)
 }
+
+check_rule_content_unique_key <- check_key_fields
 
 #' Check that each child key exists in its parent sheet
 #'
@@ -113,6 +124,19 @@ rule_content_parent_key <- function(inputs, context, parameters) {
   run_parent_key(c(inputs, parameters), context)
 }
 
+check_rule_content_parent_key <- function(entry, rule, context) {
+  check_rule_options(entry, rule)
+  form.model::require_unique_named_list(entry$value, paste(rule$id, "value"))
+  parent <- entry$value[["sheet"]]
+  if (is.null(parent)) stop(rule$id, ": missing value.sheet", call. = FALSE)
+  form.model::require_nonempty_string(parent, paste(rule$id, "value.sheet"))
+  if (!parent %in% names(context$sheets)) stop(rule$id, ": unknown parent sheet: ", parent, call. = FALSE)
+  keys <- entry$value[["fields"]]
+  check_rule_field_names(keys, paste(rule$id, "value.fields"))
+  entry$key_fields <- resolve_rule_fields(keys, rule$sheet, context$fields, rule$id)
+  entry
+}
+
 #' Check that populated rows supply a selected value
 #'
 #' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
@@ -141,6 +165,8 @@ rule_content_at_least_one <- function(inputs, context, parameters) {
   run_at_least_one(c(inputs, parameters), context)
 }
 
+check_rule_content_at_least_one <- check_key_fields
+
 #' Check consecutive numbering within each group
 #'
 #' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
@@ -168,12 +194,38 @@ rule_content_at_least_one <- function(inputs, context, parameters) {
 #' on the second row because it should contain 2.
 #' @keywords internal
 rule_content_sequence <- function(inputs, context, parameters) {
-  run_sequence(list(value = parameters$value), inputs$field, context)
+  run_sequence(parameters, inputs$target, context)
+}
+
+check_rule_content_sequence <- function(entry, rule, context) {
+  check_rule_options(entry, rule)
+  id <- rule$id
+  settings <- entry$value
+  form.model::require_unique_named_list(settings, paste(id, "value"))
+  required <- c("start", "group_by")
+  unknown <- setdiff(names(settings), c(required, "pattern"))
+  if (length(unknown))
+    stop(id, ": unknown sequence settings: ", paste(unknown, collapse = ", "), call. = FALSE)
+  for (key in required) {
+    if (is.null(settings[[key]])) stop(id, ": missing value.", key, call. = FALSE)
+  }
+  start <- settings$start
+  if (!is.numeric(start) || length(start) != 1L || !is.finite(start) || start != trunc(start))
+    stop(id, ": value.start must be an integer", call. = FALSE)
+  check_rule_field_names(settings$group_by, paste(id, "value.group_by"))
+  if ("pattern" %in% names(settings)) check_rule_pattern(settings$pattern, id, "value.pattern")
+  if (!identical(context$sheets[[rule$sheet]]$layout$kind, "table"))
+    stop(id, ": sequence requires a table layout", call. = FALSE)
+  if (!context$fields[[rule$field]]$type %in% c("integer", "string"))
+    stop(id, ": sequence requires an integer or string field", call. = FALSE)
+  group_fields <- resolve_rule_fields(settings$group_by, rule$sheet, context$fields, paste(id, "value.group_by"))
+  if (rule$field %in% names(group_fields)) stop(id, ": sequence cannot group by itself", call. = FALSE)
+  entry
 }
 
 field_rule_findings <- function(inputs, bad, message, expected) {
   cells <- inputs$cells
-  field <- inputs$field
+  field <- inputs$target
   create_validation_findings(message, row = cells$rows[bad], sheet = field$sheet,
     field = field$id, column = cells$column, value = cells$original[bad], expected = list(expected))
 }
@@ -464,14 +516,23 @@ rule_content_type_datetime <- function(inputs, context, parameters) {
 #' column.
 #' @keywords internal
 rule_content_required_field <- function(inputs, context, parameters) {
-  field <- inputs$field
+  field <- inputs$target
   cells <- inputs$cells
-  value <- parameters$value
+  value <- parameters$companion_field
   dependency <- context$fields[[paste(field$sheet, value, sep = ".")]]
   bad <- which(get_filled_field_cells(dependency, context)$filled & !cells$filled)
   problem <- "Value is required by a filled companion field"
   expected <- value
   field_rule_findings(inputs, bad, problem, expected)
+}
+
+check_rule_content_required_field <- function(entry, rule, context) {
+  check_rule_options(entry, rule)
+  form.model::require_nonempty_string(entry$value, paste(rule$id, "companion field"))
+  companion <- context$fields[[paste(rule$sheet, entry$value, sep = ".")]]
+  if (!identical(companion$sheet, rule$sheet))
+    stop(rule$id, ": unknown companion field on ", rule$sheet, ": ", entry$value, call. = FALSE)
+  entry
 }
 
 #' Check membership in the allowed values
@@ -497,8 +558,8 @@ rule_content_required_field <- function(inputs, context, parameters) {
 #' @keywords internal
 rule_content_enum <- function(inputs, context, parameters) {
   cells <- inputs$cells
-  field <- inputs$field
-  value <- parameters$value
+  field <- inputs$target
+  value <- parameters$allowed_values
   eligible <- cells$eligible
   values <- cells$values
   allowed <- unlist(lapply(value, comparison_value, type = field$type), use.names = FALSE)
@@ -508,6 +569,19 @@ rule_content_enum <- function(inputs, context, parameters) {
   problem <- paste("Value is not in enum; allowed values:", paste(unlist(value), collapse = ", "))
   expected <- value
   field_rule_findings(inputs, bad, problem, expected)
+}
+
+check_rule_content_enum <- function(entry, rule, context) {
+  check_rule_options(entry, rule, "ignore_case")
+  values <- entry$value
+  if (!is.list(values) || !is.null(names(values)) || !length(values))
+    stop(rule$id, ": expected a nonempty list of allowed values", call. = FALSE)
+  for (i in seq_along(values)) {
+    value <- values[[i]]
+    if (!is.atomic(value) || length(value) != 1L)
+      stop(rule$id, ": expected a scalar at value[", i, "]", call. = FALSE)
+  }
+  entry
 }
 
 #' Check the inclusive lower bound
@@ -532,14 +606,22 @@ rule_content_enum <- function(inputs, context, parameters) {
 #' @keywords internal
 rule_content_minimum <- function(inputs, context, parameters) {
   cells <- inputs$cells
-  value <- parameters$value
-  eligible <- cells$eligible
-  values <- cells$values
-  bad <- eligible[values < value]
-  problem <- "Value is below minimum"
-  expected <- value
-  field_rule_findings(inputs, bad, problem, expected)
+  bound <- parameters$minimum
+  exclusive <- isTRUE(parameters$exclusive)
+  bad <- cells$eligible[cells$values < bound | (exclusive & cells$values == bound)]
+  problem <- if (exclusive) "Value must be strictly greater than minimum" else "Value is below minimum"
+  field_rule_findings(inputs, bad, problem, bound)
 }
+
+check_numeric_bound <- function(entry, rule, context) {
+  check_rule_options(entry, rule, "exclusive")
+  value <- entry$value
+  if (!is.numeric(value) || length(value) != 1L || !is.finite(value))
+    stop(rule$stage, ": expected a numeric bound: ", rule$id, call. = FALSE)
+  entry
+}
+
+check_rule_content_minimum <- check_numeric_bound
 
 #' Check the inclusive upper bound
 #'
@@ -563,14 +645,30 @@ rule_content_minimum <- function(inputs, context, parameters) {
 #' @keywords internal
 rule_content_maximum <- function(inputs, context, parameters) {
   cells <- inputs$cells
-  value <- parameters$value
-  eligible <- cells$eligible
-  values <- cells$values
-  bad <- eligible[values > value]
-  problem <- "Value is above maximum"
-  expected <- value
-  field_rule_findings(inputs, bad, problem, expected)
+  bound <- parameters$maximum
+  exclusive <- isTRUE(parameters$exclusive)
+  bad <- cells$eligible[cells$values > bound | (exclusive & cells$values == bound)]
+  problem <- if (exclusive) "Value must be strictly less than maximum" else "Value is above maximum"
+  field_rule_findings(inputs, bad, problem, bound)
 }
+
+check_rule_content_maximum <- check_numeric_bound
+
+rule_content_minimum_field <- function(inputs, context, parameters) {
+  compare_companion_bound(inputs, context, parameters, lower = TRUE)
+}
+
+check_companion_bound <- function(entry, rule, context) {
+  check_rule_options(entry, rule, "exclusive")
+  form.model::require_nonempty_string(entry$value, rule$id)
+  companion <- context$fields[[paste(rule$sheet, entry$value, sep = ".")]]
+  if (is.null(companion) || !identical(companion$sheet, rule$sheet) ||
+      !identical(companion$type, context$fields[[rule$field]]$type) || identical(companion$id, rule$field))
+    stop("Invalid companion field for ", rule$id, call. = FALSE)
+  entry
+}
+
+check_rule_content_minimum_field <- check_companion_bound
 
 #' Compare a value with its companion field on the same row
 #'
@@ -597,18 +695,27 @@ rule_content_maximum <- function(inputs, context, parameters) {
 #' the minimum length column.
 #' @keywords internal
 rule_content_maximum_field <- function(inputs, context, parameters) {
+  compare_companion_bound(inputs, context, parameters, lower = FALSE)
+}
+
+check_rule_content_maximum_field <- check_companion_bound
+
+compare_companion_bound <- function(inputs, context, parameters, lower) {
   cells <- inputs$cells
-  field <- inputs$field
-  value <- parameters$value
-  eligible <- cells$eligible
-  values <- cells$values
-  companion <- context$fields[[paste(field$sheet, value, sep = ".")]]
-  upper <- get_prepared_field_cells(companion, context)
-  rows <- intersect(eligible, upper$eligible)
-  bad <- rows[values[match(rows, eligible)] > upper$values[match(rows, upper$eligible)]]
-  problem <- paste("Value exceeds", value)
-  expected <- value
-  field_rule_findings(inputs, bad, problem, expected)
+  name <- parameters$companion_field
+  companion <- context$fields[[paste(inputs$target$sheet, name, sep = ".")]]
+  bound <- get_prepared_field_cells(companion, context)
+  rows <- intersect(cells$eligible, bound$eligible)
+  values <- cells$values[match(rows, cells$eligible)]
+  limits <- bound$values[match(rows, bound$eligible)]
+  outside <- if (lower) values < limits else values > limits
+  if (isTRUE(parameters$exclusive)) {
+    outside <- outside | values == limits
+    problem <- if (lower) "Value must be greater than" else "Value must be less than"
+  } else {
+    problem <- if (lower) "Value is below" else "Value exceeds"
+  }
+  field_rule_findings(inputs, rows[outside], paste(problem, name), name)
 }
 
 #' Check that values match the regular expression
@@ -634,9 +741,9 @@ rule_content_maximum_field <- function(inputs, context, parameters) {
 #' `"007"` passes. `"7A0"` produces a finding.
 #' @keywords internal
 rule_content_pattern <- function(inputs, context, parameters) {
-  field <- inputs$field
+  field <- inputs$target
   cells <- inputs$cells
-  value <- parameters$value
+  value <- parameters$pattern
   eligible <- cells$eligible
   values <- cells$values
   if (field$type == "datetime") {
@@ -650,6 +757,12 @@ rule_content_pattern <- function(inputs, context, parameters) {
   problem <- "Value does not match pattern"
   expected <- value
   field_rule_findings(inputs, bad, problem, expected)
+}
+
+check_rule_content_pattern <- function(entry, rule, context) {
+  check_rule_options(entry, rule)
+  check_rule_pattern(entry$value, rule$id, "value")
+  entry
 }
 
 #' Require exactly one catalogue match
@@ -681,25 +794,24 @@ rule_content_pattern <- function(inputs, context, parameters) {
 #' zero or multiple matches produces a finding.
 #' @keywords internal
 rule_content_reference <- function(inputs, context, parameters) {
-  field <- inputs$field
+  field <- inputs$target
   cells <- inputs$cells
-  value <- parameters$value
   eligible <- cells$eligible
   if (!length(eligible)) return(empty_findings())
   ignore_case <- !identical(parameters$ignore_case, FALSE)
-  id <- value$id
+  id <- parameters$id
   snapshot <- context$references[[id]]
   if (is.null(snapshot)) signal_validation_incomplete(paste("Missing reference snapshot:", id))
   if (!is.list(snapshot) || is.null(snapshot$values) ||
       !(is.atomic(snapshot$values) || is.list(snapshot$values)))
     stop("Reference snapshot needs values: ", id, call. = FALSE)
-  index <- if (identical(value$matching, "exact"))
+  index <- if (identical(parameters$matching, "exact"))
     get_validation_lookup_index(id, context, ignore_case) else NULL
   if (is.null(index)) {
     cache_key <- paste0("reference/", inputs$id)
     if (exists(cache_key, context$cache, inherits = FALSE)) index <- context$cache[[cache_key]]
     else {
-      index <- prepare_lookup_index_from_snapshot(id, snapshot, ignore_case, value$matching)
+      index <- prepare_lookup_index_from_snapshot(id, snapshot, ignore_case, parameters$matching)
       context$cache[[cache_key]] <- index
     }
   }
@@ -712,6 +824,21 @@ rule_content_reference <- function(inputs, context, parameters) {
   return(create_validation_findings(messages, row = cells$rows[bad], sheet = field$sheet,
     field = field$id, column = cells$column, value = cells$original[bad],
     expected = list(list(reference = id, matches = 1L))))
+}
+
+check_rule_content_reference <- function(entry, rule, context) {
+  check_rule_options(entry, rule, "ignore_case")
+  form.model::require_unique_named_list(entry$value, paste(rule$id, "value"))
+  key <- entry$value[["id"]]
+  # Each part follows the form model's identifier syntax.
+  lookup_id_pattern <- "\\A(?:[A-Za-z][A-Za-z0-9_.-]*/){2}[A-Za-z][A-Za-z0-9_.-]*\\z"
+  if (!is.character(key) || length(key) != 1L || is.na(key) || !grepl(lookup_id_pattern, key, perl = TRUE))
+    stop(rule$id, ": invalid value.id; expected catalogue/table/lookup", call. = FALSE)
+  if (!"matching" %in% names(entry$value)) entry$value$matching <- "exact"
+  matching <- entry$value[["matching"]]
+  if (!identical(matching, "exact") && !identical(matching, "name"))
+    stop(rule$id, ": value.matching must be exact or name", call. = FALSE)
+  entry
 }
 
 #' Check uniqueness across the field's rows
@@ -757,10 +884,10 @@ rule_content_unique <- function(inputs, context, parameters) {
 #' @keywords internal
 run_primary_key <- function(rule, context) {
   key_kind <- if (rule$kind == "unique_key") "unique_key" else "primary_key"
-  cache_key <- paste0(key_kind, "/", rule$sheet)
+  cache_key <- paste0(key_kind, "/", rule$target$sheet)
   if (!exists(cache_key, context$cache, inherits = FALSE)) {
     cells <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
-    names(cells) <- unlist(rule$value, use.names = FALSE)
+    names(cells) <- unlist(rule$fields, use.names = FALSE)
     complete <- Reduce(`&`, lapply(cells, `[[`, "filled"))
     typed <- Reduce(`&`, lapply(cells, `[[`, "typed"))
     eligible <- which(complete & typed)
@@ -774,8 +901,8 @@ run_primary_key <- function(rule, context) {
   bad <- key$duplicates
   message <- if (key_kind == "unique_key") "Unique key is not unique." else "Primary key is not unique."
   values <- lapply(bad, function(i) lapply(key$cells, function(cells) cells$original[[i]]))
-  create_validation_findings(message, row = key$rows[bad], sheet = rule$sheet,
-    value = values, expected = list(stats::setNames(list(unlist(rule$value, use.names = FALSE)), key_kind)))
+  create_validation_findings(message, row = key$rows[bad], sheet = rule$target$sheet,
+    value = values, expected = list(stats::setNames(list(unlist(rule$fields, use.names = FALSE)), key_kind)))
 }
 
 #' Check child keys against an earlier sheet's cached primary key
@@ -786,21 +913,21 @@ run_primary_key <- function(rule, context) {
 #'   Duplicate parent keys count as present and are reported by their uniqueness check.
 #' @keywords internal
 run_parent_key <- function(rule, context) {
-  cache_key <- paste0("primary_key/", rule$value$sheet)
+  cache_key <- paste0("primary_key/", rule$sheet)
   if (!exists(cache_key, context$cache, inherits = FALSE))
-    stop("Parent primary-key cache is unavailable: ", rule$value$sheet, call. = FALSE)
+    stop("Parent primary-key cache is unavailable: ", rule$sheet, call. = FALSE)
   parent <- context$cache[[cache_key]]
   cells <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
-  names(cells) <- unlist(rule$value$fields, use.names = FALSE)
+  names(cells) <- unlist(rule$fields, use.names = FALSE)
   eligible <- which(Reduce(`&`, lapply(cells, `[[`, "typed")))
   keys <- encode_key_rows(cells, eligible)
   present <- vapply(keys, exists, logical(1), envir = parent$lookup, inherits = FALSE)
   bad <- eligible[!present]
   values <- lapply(bad, function(i) lapply(cells, function(cell) cell$original[[i]]))
-  create_validation_findings(paste("Parent key does not exist in", rule$value$sheet),
-    row = cells[[1L]]$rows[bad], sheet = rule$sheet, value = values,
-    expected = list(list(primary_key = unlist(rule$value$fields, use.names = FALSE),
-      parent_sheet = rule$value$sheet, parent_key = names(parent$cells))))
+  create_validation_findings(paste("Parent key does not exist in", rule$sheet),
+    row = cells[[1L]]$rows[bad], sheet = rule$target$sheet, value = values,
+    expected = list(list(primary_key = unlist(rule$fields, use.names = FALSE),
+      parent_sheet = rule$sheet, parent_key = names(parent$cells))))
 }
 
 #' Require one supplied value among selected fields on populated rows
@@ -812,17 +939,17 @@ run_parent_key <- function(rule, context) {
 #'   as supplied values; type validity remains the responsibility of type checks.
 #' @keywords internal
 run_at_least_one <- function(rule, context) {
-  fields <- Filter(function(field) identical(field$sheet, rule$sheet), context$fields)
+  fields <- Filter(function(field) identical(field$sheet, rule$target$sheet), context$fields)
   all_cells <- lapply(fields, get_prepared_field_cells, context = context)
   selected <- lapply(rule$key_fields, get_prepared_field_cells, context = context)
   occupied <- Reduce(`|`, lapply(all_cells, `[[`, "filled"))
   supplied <- Reduce(`|`, lapply(selected, `[[`, "filled"))
   bad <- which(occupied & !supplied)
   values <- lapply(bad, function(i) stats::setNames(
-    lapply(selected, function(cells) cells$original[[i]]), unlist(rule$value, use.names = FALSE)))
+    lapply(selected, function(cells) cells$original[[i]]), unlist(rule$fields, use.names = FALSE)))
   create_validation_findings("At least one of the selected fields must be supplied.",
-    row = selected[[1L]]$rows[bad], sheet = rule$sheet, value = values,
-    expected = list(list(at_least_one = unlist(rule$value, use.names = FALSE))))
+    row = selected[[1L]]$rows[bad], sheet = rule$target$sheet, value = values,
+    expected = list(list(at_least_one = unlist(rule$fields, use.names = FALSE))))
 }
 
 #' Check consecutive numbering in worksheet order within each group
@@ -836,9 +963,9 @@ run_at_least_one <- function(rule, context) {
 #'   sequence values remain the responsibility of their existing field checks.
 #'   Grouping and position assignment are linear in the number of rows.
 #' @keywords internal
-run_sequence <- function(rule, field, context) {
+run_sequence <- function(sequence, field, context) {
   cells <- get_prepared_field_cells(field, context)
-  group_ids <- paste(field$sheet, unlist(rule$value$group_by, use.names = FALSE), sep = ".")
+  group_ids <- paste(field$sheet, unlist(sequence$group_by, use.names = FALSE), sep = ".")
   groups <- lapply(context$fields[group_ids], get_prepared_field_cells, context = context)
   rows <- which(Reduce(`&`, lapply(groups, `[[`, "typed")))
   if (!length(rows)) return(NULL)
@@ -847,11 +974,11 @@ run_sequence <- function(rule, field, context) {
   group_ids <- match(keys, unique(keys))
   groups <- factor(group_ids, levels = seq_len(max(group_ids)))
   for (positions in split(rows, groups))
-    expected[positions] <- rule$value$start + seq_along(positions) - 1
+    expected[positions] <- sequence$start + seq_along(positions) - 1
   eligible <- intersect(rows, cells$eligible)
   values <- cells$values[match(eligible, cells$eligible)]
-  if (!is.null(field$pattern)) {
-    valid <- grepl(field$pattern, values, perl = TRUE)
+  if (!is.null(sequence$pattern)) {
+    valid <- grepl(sequence$pattern, values, perl = TRUE)
     eligible <- eligible[valid]
     values <- values[valid]
   }

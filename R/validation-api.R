@@ -177,7 +177,6 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
   for (rule in plan$rules) {
     if (rule$kind %in% names(validation_type_checks))
       fields[[rule$field]]$type <- sub("^type_", "", rule$kind)
-    if (identical(rule$kind, "pattern")) fields[[rule$field]]$pattern <- rule$value
   }
   positions <- Filter(function(rule) identical(rule$kind, "sheet_position"), plan$rules)
   ranked <- vapply(positions, `[[`, character(1), "sheet")[order(vapply(positions, `[[`, numeric(1), "value"))]

@@ -18,8 +18,8 @@
 #' An input that omits the Metadata sheet receives a finding.
 #' @keywords internal
 rule_structure_sheet_present <- function(inputs, context, parameters) {
-  if (inputs$sheet %in% names(context$data)) return(NULL)
-  create_validation_finding("Mandatory sheet is absent", sheet = inputs$sheet,
+  if (inputs$target$sheet %in% names(context$data)) return(NULL)
+  create_validation_finding("Mandatory sheet is absent", sheet = inputs$target$sheet,
     value = FALSE, expected = TRUE)
 }
 
@@ -47,12 +47,23 @@ rule_structure_sheet_present <- function(inputs, context, parameters) {
 #' compares the order of declared sheets that are present.
 #' @keywords internal
 rule_structure_sheet_position <- function(inputs, context, parameters) {
-  actual <- match(inputs$sheet, context$actual_order)
-  expected <- match(inputs$sheet, context$expected_order)
+  actual <- match(inputs$target$sheet, context$actual_order)
+  expected <- match(inputs$target$sheet, context$expected_order)
   if (actual == expected) return(NULL)
-  create_validation_finding("Sheet is out of definition order", sheet = inputs$sheet,
+  create_validation_finding("Sheet is out of definition order", sheet = inputs$target$sheet,
     value = actual, expected = expected)
 }
+
+check_sheet_dimension <- function(entry, rule, context) {
+  check_rule_options(entry, rule)
+  value <- entry$value
+  if (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
+      value < 1 || value != trunc(value))
+    stop("Expected a positive dimension or position for ", rule$id, call. = FALSE)
+  entry
+}
+
+check_rule_structure_sheet_position <- check_sheet_dimension
 
 #' Check the exact worksheet width
 #'
@@ -75,12 +86,14 @@ rule_structure_sheet_position <- function(inputs, context, parameters) {
 #' expects exactly 11.
 #' @keywords internal
 rule_structure_sheet_column_count <- function(inputs, context, parameters) {
-  columns <- ncol(context$data[[inputs$sheet]])
-  if (columns == parameters$value) return(NULL)
-  message <- sprintf("Expected column count: %s; found: %s", parameters$value, columns)
-  create_validation_finding(message, sheet = inputs$sheet,
-    value = columns, expected = parameters$value)
+  columns <- ncol(context$data[[inputs$target$sheet]])
+  if (columns == parameters$column_count) return(NULL)
+  message <- sprintf("Expected column count: %s; found: %s", parameters$column_count, columns)
+  create_validation_finding(message, sheet = inputs$target$sheet,
+    value = columns, expected = parameters$column_count)
 }
+
+check_rule_structure_sheet_column_count <- check_sheet_dimension
 
 minimum_dimension_finding <- function(sheet, actual, expected, dimension) {
   if (actual >= expected) return(NULL)
@@ -109,8 +122,10 @@ minimum_dimension_finding <- function(sheet, actual, expected, dimension) {
 #' rows meets the minimum.
 #' @keywords internal
 rule_structure_sheet_minimum_row_count <- function(inputs, context, parameters) {
-  minimum_dimension_finding(inputs$sheet, nrow(context$data[[inputs$sheet]]), parameters$value, "rows")
+  minimum_dimension_finding(inputs$target$sheet, nrow(context$data[[inputs$target$sheet]]), parameters$minimum_row_count, "rows")
 }
+
+check_rule_structure_sheet_minimum_row_count <- check_sheet_dimension
 
 #' Check the minimum worksheet width
 #'
@@ -134,5 +149,7 @@ rule_structure_sheet_minimum_row_count <- function(inputs, context, parameters) 
 #' cells through column C.
 #' @keywords internal
 rule_structure_sheet_minimum_column_count <- function(inputs, context, parameters) {
-  minimum_dimension_finding(inputs$sheet, ncol(context$data[[inputs$sheet]]), parameters$value, "columns")
+  minimum_dimension_finding(inputs$target$sheet, ncol(context$data[[inputs$target$sheet]]), parameters$minimum_column_count, "columns")
 }
+
+check_rule_structure_sheet_minimum_column_count <- check_sheet_dimension

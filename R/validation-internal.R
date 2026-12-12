@@ -28,13 +28,41 @@ resolve_generated_callback <- function(stage, control) {
   get(name, envir = environment(validation_callback_name), mode = "function", inherits = FALSE)
 }
 
+# Translate the saved YAML value to the argument names used by the R callback.
+generated_rule_parameters <- function(rule) {
+  value <- rule$value
+  parameters <- switch(rule$kind,
+    sequence =, parent_key =, reference = value,
+    sheet_position = list(position = value),
+    sheet_column_count = list(column_count = value),
+    sheet_minimum_row_count = list(minimum_row_count = value),
+    sheet_minimum_column_count = list(minimum_column_count = value),
+    primary_key_unique =, unique_key =, at_least_one = list(fields = value),
+    required_field =, minimum_field =, maximum_field = list(companion_field = value),
+    enum = list(allowed_values = value),
+    minimum = list(minimum = value),
+    maximum = list(maximum = value),
+    pattern = list(pattern = value),
+    list()
+  )
+  parameters$ignore_case <- rule$ignore_case
+  parameters$exclusive <- rule$exclusive
+  parameters
+}
+
 run_generated_rule <- function(rule, context) {
-  parameters <- list(value = rule$value, ignore_case = rule$ignore_case)
-  inputs <- rule[setdiff(names(rule), c("check", names(parameters)))]
+  parameters <- generated_rule_parameters(rule)
+  inputs <- rule[setdiff(names(rule), c("check", "sheet", "field", "value", "ignore_case", "exclusive"))]
   if (!is.null(rule$field)) {
-    inputs$field <- context$fields[[rule$field]]
+    field <- context$fields[[rule$field]]
+    inputs$target <- list(sheet = field$sheet,
+                          field = field$name,
+                          id = field$id,
+                          type = field$type)
     inputs$cells <- if (rule$kind %in% c(names(validation_type_checks), "mandatory", "required_field"))
-      get_filled_field_cells(inputs$field, context) else get_prepared_field_cells(inputs$field, context)
+      get_filled_field_cells(field, context) else get_prepared_field_cells(field, context)
+  } else {
+    inputs$target <- list(sheet = rule$sheet)
   }
   rule$check(inputs, context, parameters)
 }

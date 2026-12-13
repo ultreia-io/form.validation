@@ -472,6 +472,7 @@ write_aggregate_validation_reports <- function(descriptors, directory, group_col
     issues[[i]] <- grouped(detail[detail$kind == "validation", , drop = FALSE], by_input = TRUE)
     execution[[i]] <- grouped(detail[detail$kind != "validation", , drop = FALSE], by_input = TRUE)
   }
+  check_reference_evidence_folders(catalogues)
   if (!length(files)) {
     files <- data.frame(input = character(), report = character(), status = character(),
       structure_passed = character(), errors = character(), warnings = character(), infos = character(), incomplete = character(), failed = character())

@@ -4,10 +4,10 @@
 \alias{run_sequence}
 \title{Check consecutive numbering in worksheet order within each group}
 \usage{
-run_sequence(rule, field, context)
+run_sequence(sequence, field, context)
 }
 \arguments{
-\item{rule}{Generated sequence descriptor with start and group_by properties.}
+\item{sequence}{Sequence settings: start, group_by and optional pattern.}
 
 \item{field}{Effective integer or string field definition.}
 

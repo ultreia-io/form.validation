@@ -4,39 +4,53 @@
 \alias{rule_content_sequence}
 \title{Check consecutive numbering within each group}
 \usage{
-rule_content_sequence(inputs, context, parameters)
+rule_content_sequence(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{field} describes the integer or text sequence field, including
-its pattern when declared.}
+\item{inputs}{\code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{\code{fields} resolves the grouping fields. The worksheet data,
-options and cache supply the prepared group and sequence values.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id        Full field ID (sheet.field)
++-- sheet     Worksheet name
+`-- type      Declared field type}}{\preformatted{inputs$target
+├── id        Full field ID (sheet.field)
+├── sheet     Worksheet name
+└── type      Declared field type}}}
 
-\item{parameters}{\code{value$start} is the initial number and \code{value$group_by}
-lists the grouping fields on the same sheet.}
+\item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data and the definitions
+of the numbered field and its grouping fields.}
+
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
+   \code{start} \tab Yes \tab — \tab First number in each group. \cr
+   \code{group_by} \tab Yes \tab — \tab Field names that define each group. \cr
+   \code{pattern} \tab No \tab \code{NULL} \tab Check the sequence number only when the value matches this regular expression. \cr
+}}
 }
 \value{
 Findings at eligible cells with an unexpected sequence number.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/sequence} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/sequence: \{value: \{start: <first_number>, group_by: [<group_field_name>, ...]\}\}}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry checks that four-digit item numbers run consecutively from 1
+within each batch.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:
-    Samples/sample_no/sequence:
+    Items/item/sequence:
       value:
         start: 1
-        group_by: [station, observation_id]
+        group_by: [batch]
+        pattern: '^[0-9]\{4\}$'
 }\if{html}{\out{</div>}}
 
-Within one station and observation, sample numbers 1 and 3 produce a finding
-on the second row because it should contain 2.
+For \code{"0001"}, \code{"X"} and \code{"0004"} in the same batch, the rule skips \code{"X"} but counts
+its position, so it reports \code{"0004"} on the third row and expects \code{3}.
 }
 
 \keyword{internal}

@@ -2,35 +2,62 @@
 % Please edit documentation in R/rules-content.R
 \name{rule_content_minimum}
 \alias{rule_content_minimum}
-\title{Check the inclusive lower bound}
+\title{Check the lower bound}
 \usage{
-rule_content_minimum(inputs, context, parameters)
+rule_content_minimum(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{field} identifies the field. \code{cells} supplies eligible
-positions, numeric comparison values and physical coordinates.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{Unused.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
+`-- sheet   Worksheet name}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+└── sheet   Worksheet name}}
 
-\item{parameters}{\code{value} is the inclusive numeric lower bound.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- eligible   Positions of supplied, correctly typed cells in original
++-- values     Comparison values in eligible-cell order
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── eligible   Positions of supplied, correctly typed cells in original
+├── values     Comparison values in eligible-cell order
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
+
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
+   \code{minimum} \tab Yes \tab — \tab Lower limit for the field value. \cr
+   \code{exclusive} \tab No \tab \code{FALSE} \tab Reject values equal to the bound. \cr
+}}
 }
 \value{
-Findings at eligible cells with values below the bound.
+Findings at eligible cells that violate the bound.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/minimum} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/minimum: <minimum_value>}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry requires each supplied count to be at least zero.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:
     Observations/count/minimum: 0
 }\if{html}{\out{</div>}}
 
-A count of \code{0} passes. A count of \code{-1} produces a finding.
+A count of \code{0} passes, while \code{-1} produces a finding.
 }
 
 \keyword{internal}

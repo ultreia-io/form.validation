@@ -17,7 +17,7 @@ create_validation_rule(
 \arguments{
 \item{id}{One unique nonempty rule ID. IDs must not collide with generated IDs.}
 
-\item{check}{Function accepting \code{inputs}, \code{context}, and \code{parameters}.
+\item{check}{Function accepting \code{inputs}, \code{context}, and \code{settings}.
 Return \code{NULL} on success or rows from \code{\link[=create_validation_finding]{create_validation_finding()}} on failure.
 Signal \code{\link[=signal_validation_incomplete]{signal_validation_incomplete()}} when prerequisites are missing.
 \code{inputs} contains prepared fields under their declared names.
@@ -34,7 +34,7 @@ data as read-only; caches are private to one validation call.}
 
 \item{description}{Short explanation of what the rule checks.}
 
-\item{parameters}{Named list of rule-specific values passed as the callback’s \code{parameters}.}
+\item{parameters}{Named list of rule-specific values passed as the callback’s \code{settings}.}
 
 \item{stage}{\code{"content"} (default) or \code{"structure"}. Structural checks finish
 before any field or business check, even when another structural check fails.}
@@ -54,7 +54,7 @@ Field findings or execution failures never suppress business checks.
 \examples{
 # Prepare rule.
 validation_custom_rule <- create_validation_rule(
-  "review/source", function(inputs, context, parameters) {
+  "review/source", function(inputs, context, settings) {
   if (!"Observations" \%in\% names(context$data)) {
     create_validation_finding("Observations are missing", sheet = "Observations")
   }

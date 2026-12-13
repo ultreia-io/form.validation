@@ -1,0 +1,68 @@
+name: Check an R source archive
+description: Build or download an R source archive and verify its R CMD check
+inputs:
+  args:
+    description: Space-separated R CMD check options
+    required: true
+  artifact-id:
+    description: ID of the checked source archive to download
+    default: ''
+  artifact-run-id:
+    description: Run that published the checked archive
+    default: ''
+  build-args:
+    description: Space-separated R CMD build options when building an archive
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare source archive
+      uses: ./.github/actions/prepare-r-source
+      with:
+        artifact-id: ${{ inputs.artifact-id }}
+        artifact-run-id: ${{ inputs.artifact-run-id }}
+        build-args: ${{ inputs.build-args }}
+
+    - name: Run R CMD check
+      shell: Rscript {0}
+      env:
+        CHECK_ARGS: ${{ inputs.args }}
+        R_KEEP_PKG_SOURCE: 'yes'
+        R_CLI_DYNAMIC: 'false'
+        R_CHECK_ENVIRON: ${{ github.workspace }}/tools/check.Renviron
+        _R_CHECK_SYSTEM_CLOCK_: 'false'
+        _R_CHECK_CRAN_INCOMING_: 'true'
+        _R_CHECK_CRAN_INCOMING_REMOTE_: 'true'
+        _R_CHECK_FORCE_SUGGESTS_: 'false'
+      run: |
+        archives <- list.files("build", pattern = "[.]tar[.]gz$", full.names = TRUE)
+        if (length(archives) != 1L) stop("Expected exactly one R source archive.")
+        args <- strsplit(Sys.getenv("CHECK_ARGS"), " ", fixed = TRUE)[[1L]]
+        rcmdcheck::rcmdcheck(archives[[1L]], args = args, check_dir = "build",
+          error_on = "warning", quiet = FALSE)
+
+    - name: Verify R CMD check completion
+      shell: Rscript {0}
+      env:
+        CHECK_ACTION_PATH: ${{ github.action_path }}
+      run: source(file.path(Sys.getenv("CHECK_ACTION_PATH"), "../../../tools/check-ci-results.R"))
+
+    - name: Show testthat output
+      if: always()
+      shell: bash
+      run: |
+        if [[ -d build ]]; then
+          echo '::group::testthat output'
+          find build -name 'testthat.Rout*' -exec cat '{}' \; || true
+          echo '::endgroup::'
+        fi
+
+    - name: Upload R CMD check results on failure
+      if: failure()
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: r-check-results-${{ github.job }}-${{ runner.os }}
+        path: build/
+        if-no-files-found: ignore
+        overwrite: true

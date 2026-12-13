@@ -27,8 +27,7 @@ structure and content checks. Append explicit custom rules without modifying the
 Supported declarations include declared sheets, sheet order,
 exact table widths, minimum fixed-cell dimensions, mandatory fields,
 all nine field types, enums, bounds, patterns, uniqueness, reference matching,
-and same-sheet conditional requiredness. Generated content rules also report
-table row counts as information.
+and same-sheet conditional requiredness.
 Sequence declarations generate consecutive numbering checks in worksheet order, within each group.
 Declared primary keys generate mandatory field rules for each component,
 plus a sheet-level uniqueness check for complete keys.

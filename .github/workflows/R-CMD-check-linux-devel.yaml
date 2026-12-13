@@ -1,0 +1,64 @@
+name: R-CMD-check (Linux R-devel)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  source:
+    name: Source archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    concurrency:
+      group: checked-package-${{ github.sha }}
+      queue: max
+    outputs:
+      artifact-id: ${{ steps.archive.outputs.artifact-id }}
+      artifact-run-id: ${{ steps.archive.outputs.artifact-run-id }}
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Find or start Linux R-release
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ steps.checkout.outputs.commit }}
+        shell: bash
+        run: bash tools/ensure-check.sh linux-release "$COMMIT"
+
+  check:
+    needs: source
+    name: R-CMD-check (Linux R-devel)
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/setup-r
+        with:
+          r-version: devel
+          manual: 'true'
+
+      - name: Check archive
+        uses: ./.github/actions/check-r-source
+        with:
+          artifact-id: ${{ needs.source.outputs.artifact-id || 'missing-source-artifact' }}
+          artifact-run-id: ${{ needs.source.outputs.artifact-run-id || 'missing-source-run' }}
+          args: --as-cran

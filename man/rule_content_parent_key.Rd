@@ -4,17 +4,31 @@
 \alias{rule_content_parent_key}
 \title{Check that each child key exists in its parent sheet}
 \usage{
-rule_content_parent_key(inputs, context, parameters)
+rule_content_parent_key(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the child table and \code{key_fields} gives its
-ordered key field definitions.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{The worksheet data, field definitions and options prepare the
-child keys. \code{cache} holds the lookup from the parent primary-key check.}
+\ifelse{latex}{\preformatted{inputs
++-- target
+|   `-- sheet   Worksheet name from the YAML rule ID
+`-- key_fields   Child key fields in declaration order
+    `-- [[i]]   One field definition
+        `-- id   Full field ID (sheet.field)}}{\preformatted{inputs
+├── target
+│   └── sheet   Worksheet name from the YAML rule ID
+└── key_fields   Child key fields in declaration order
+    └── [[i]]   One field definition
+        └── id   Full field ID (sheet.field)}}}
 
-\item{parameters}{\code{value$sheet} names the parent sheet and \code{value$fields}
-lists the child field names in key order.}
+\item{context}{\code{\link[=validate_data]{validate_data()}} supplies the child worksheet data and the parent keys.
+For a direct call, run the parent primary-key check first with the same \code{cache}.}
+
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
+   \code{sheet} \tab Yes \tab — \tab Parent worksheet name. \cr
+   \code{fields} \tab Yes \tab — \tab Child field names, in the order of the corresponding parent key fields. \cr
+}}
 }
 \value{
 Findings for complete, correctly typed child keys absent from the
@@ -23,10 +37,12 @@ parent.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/parent_key} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/parent_key: \{value: \{sheet: <parent_sheet_name>, fields: [<child_field_name>, ...]\}\}}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry checks that each complete station and observation ID pair in
+\code{Samples} matches an observation.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

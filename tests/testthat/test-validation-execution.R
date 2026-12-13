@@ -21,7 +21,7 @@ test_that("reference findings and missing execution are distinct", {
 })
 
 test_that("custom rules receive explicit inputs and return portable findings", {
-  rule <- create_validation_rule("custom/limit", function(inputs, context, parameters) {
+  rule <- create_validation_rule("custom/limit", function(inputs, context, settings) {
     stopifnot(form.model::get_form_metadata(context$model)$form$id == "fixture")
     stopifnot(identical(context$references[["code_lists/sites/code"]]$values, c("north", "south")))
     values <- context$data$Observations$amount

@@ -81,9 +81,13 @@ test_that("prepared exports retain findings and add report metadata", {
   prepared <- read_output(shared[["findings"]])
   metadata <- c("sheet_order", "layout", "field_label")
   expect_identical(prepared[setdiff(names(prepared), metadata)], raw[setdiff(names(raw), metadata)])
-  expect_identical(prepared$sheet_order, c("2", "", "2"))
+  sheet_order <- stats::setNames(prepared$sheet_order, prepared$rule_id)
+  expect_identical(unname(sheet_order[c("Observations/row_count", "review/value",
+    "Observations/site/reference")]), c("2", "", "2"))
   expect_identical(prepared$layout, c("table", "table", "table"))
-  expect_identical(prepared$field_label, c("", "", "site"))
+  field_labels <- stats::setNames(prepared$field_label, prepared$rule_id)
+  expect_identical(unname(field_labels[c("Observations/row_count", "review/value",
+    "Observations/site/reference")]), c("", "", "site"))
   summary <- read_output(shared[["summary"]])
   expect_identical(summary$structure_passed, "TRUE")
   expect_identical(summary$generated_at, report$generated_at)

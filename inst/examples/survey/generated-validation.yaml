@@ -40,8 +40,7 @@ stages:
     Metadata/contact_email/type_email: {}
     Metadata/contact_email/reference: {"value": {"id": "registries/contacts/email", "matching": "exact"}, "severity": "warning"}
     Metadata/comment/type_string: {}
-    # Sheet Observations (24 errors, 1 warning, 1 info)
-    Observations/row_count: {"severity": "info"}
+    # Sheet Observations (24 errors, 1 warning, 0 info)
     Observations/station/mandatory: {}
     Observations/station/type_string: {}
     Observations/station/reference: {"value": {"id": "code_lists/stations/code", "matching": "exact"}, "ignore_case": false}
@@ -67,8 +66,7 @@ stages:
     Observations/observer/type_string: {}
     Observations/observer/reference: {"value": {"id": "code_lists/observers/code", "matching": "exact"}, "severity": "warning"}
     Observations/primary_key_unique: ["station", "observation_id"]
-    # Sheet Samples (17 errors, 0 warnings, 1 info)
-    Samples/row_count: {"severity": "info"}
+    # Sheet Samples (17 errors, 0 warnings, 0 info)
     Samples/station/mandatory: {}
     Samples/station/type_string: {}
     Samples/observation_id/mandatory: {}
@@ -86,8 +84,7 @@ stages:
     Samples/unit/enum: ["cm", "m"]
     Samples/primary_key_unique: ["station", "observation_id", "sample_no"]
     Samples/parent_key: {"value": {"sheet": "Observations", "fields": ["station", "observation_id"]}}
-    # Sheet Measurements (14 errors, 0 warnings, 1 info)
-    Measurements/row_count: {"severity": "info"}
+    # Sheet Measurements (14 errors, 0 warnings, 0 info)
     Measurements/station/mandatory: {}
     Measurements/station/type_string: {}
     Measurements/observation_id/mandatory: {}
@@ -102,8 +99,7 @@ stages:
     Measurements/value/minimum: 0
     Measurements/primary_key_unique: ["station", "observation_id", "sample_no", "reading_no"]
     Measurements/parent_key: {"value": {"sheet": "Samples", "fields": ["station", "observation_id", "sample_no"]}}
-    # Sheet Equipment (8 errors, 0 warnings, 1 info)
-    Equipment/row_count: {"severity": "info"}
+    # Sheet Equipment (8 errors, 0 warnings, 0 info)
     Equipment/equipment_id/mandatory: {}
     Equipment/equipment_id/type_string: {}
     Equipment/serial/mandatory: {}
@@ -112,8 +108,7 @@ stages:
     Equipment/label/mandatory: {}
     Equipment/label/type_string: {}
     Equipment/primary_key_unique: ["equipment_id"]
-    # Sheet Notes (10 errors, 1 warning, 1 info)
-    Notes/row_count: {"severity": "info"}
+    # Sheet Notes (10 errors, 1 warning, 0 info)
     Notes/station/mandatory: {}
     Notes/station/type_string: {}
     Notes/observation_id/mandatory: {}

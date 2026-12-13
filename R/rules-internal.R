@@ -10,7 +10,8 @@
 #' @keywords internal
 create_generated_rule_descriptor <- function(id, kind, severity = "error", sheet = NULL, field = NULL,
                         stage = "content") {
-  list(id = id, kind = kind, stage = stage, severity = severity, sheet = sheet, field = field)
+  list(id = id, kind = kind, stage = stage, severity = severity, sheet = sheet, field = field,
+    check = resolve_generated_callback(stage, kind))
 }
 
 #' Group rules into structure and content stages
@@ -32,8 +33,10 @@ rules_model_identity <- function(model) {
   list(id = meta$form$id, version = meta$form$version)
 }
 
+bound_controls <- c("minimum", "maximum", "minimum_field", "maximum_field")
+
 generated_rule_requires_value <- function(control) {
-  !control %in% c("sheet_present", "row_count", "mandatory", "unique", names(validation_type_checks))
+  !control %in% c("sheet_present", "mandatory", "unique", names(validation_type_checks))
 }
 
 #' Describe generated rules for serialization
@@ -45,6 +48,7 @@ generated_rule_entries <- function(plan, stage) {
   rules <- Filter(function(rule) rule$stage == stage, plan$rules)
   entries <- lapply(rules, function(rule) {
     entry <- if (is.null(rule$value)) stats::setNames(list(), character()) else list(value = rule$value)
+    if (isTRUE(rule$exclusive)) entry$exclusive <- TRUE
     if (rule$severity != "error") entry$severity <- rule$severity
     if (identical(rule$ignore_case, FALSE)) entry$ignore_case <- FALSE
     entry
@@ -86,8 +90,6 @@ bind_generated_rules <- function(documents, model) {
   if (!setequal(names(stages), c("structure", "content")))
     stop("The first ruleset must contain generated structure and content stages", call. = FALSE)
   structural <- stages$structure
-  check_generated_rules(structural, "structure")
-  check_generated_rules(stages$content, "content")
   identity <- rules_model_identity(model)
   for (document in documents) {
     if (!rules_equal(document$model, identity))
@@ -98,22 +100,19 @@ bind_generated_rules <- function(documents, model) {
   fields <- lapply(form.model::get_form_fields(model), function(field) {
     field[intersect(c("id", "name", "sheet", "type", "column", "row"), names(field))]
   })
+  context <- list(sheets = execution_sheets, fields = fields)
   lookups <- list()
   rules <- lapply(names(structural), function(id) {
     entry <- structural[[id]]
-    value <- entry$value
     target <- parse_validation_rule_id(id)
     if (target$scope != "sheet" ||
         !target$control %in% c("sheet_present", "sheet_position", "sheet_column_count", "sheet_minimum_row_count", "sheet_minimum_column_count") ||
         !target$id %in% sheets)
       stop("Unknown structural check: ", id, call. = FALSE)
-    if (target$control != "sheet_present" &&
-        (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
-         value < 1 || value != trunc(value)))
-      stop("Expected a positive dimension or position for ", id, call. = FALSE)
     rule <- create_generated_rule_descriptor(id, target$control, sheet = target$id, stage = "structure")
+    entry <- check_generated_rule(entry, rule, context)
     if (!is.null(entry$severity)) rule$severity <- entry$severity
-    rule$value <- value
+    rule$value <- entry$value
     rule
   })
   positions <- Filter(function(rule) rule$kind == "sheet_position", rules)
@@ -129,8 +128,10 @@ bind_generated_rules <- function(documents, model) {
     severity <- if (is.null(entry$severity)) "error" else entry$severity
     if (parsed$scope == "field" && identical(fields[[target]]$sheet, parsed$sheet) &&
         kind %in% c(names(validation_type_checks), "mandatory", "required_field", "enum", "reference",
-          "minimum", "maximum", "maximum_field", "pattern", "sequence", "unique")) {
+          "minimum", "maximum", "minimum_field", "maximum_field", "pattern", "sequence", "unique")) {
       rule <- create_generated_rule_descriptor(id, kind, severity, fields[[target]]$sheet, target)
+      entry <- check_generated_rule(entry, rule, context)
+      if (isTRUE(entry$exclusive)) rule$exclusive <- TRUE
       if (kind %in% names(validation_type_checks)) {
         if (target %in% typed_fields)
           stop("Multiple type checks for field: ", target, call. = FALSE)
@@ -140,7 +141,6 @@ bind_generated_rules <- function(documents, model) {
         rule$ignore_case <- !identical(entry$ignore_case, FALSE)
         key <- entry$value$id
         parts <- strsplit(key, "/", fixed = TRUE)[[1L]]
-        if (length(parts) != 3L) stop("Invalid lookup ID: ", key, call. = FALSE)
         label <- attr(model, "reference_lookups", exact = TRUE)[[key]]$catalogue_label
         if (is.null(label)) label <- parts[1L]
         lookups[[key]] <- list(catalogue = parts[1L], table = parts[2L], name = parts[3L],
@@ -149,17 +149,12 @@ bind_generated_rules <- function(documents, model) {
       }
       if (kind == "enum" && identical(entry$ignore_case, FALSE)) rule$ignore_case <- FALSE
     } else if (parsed$scope == "sheet" && target %in% sheets &&
-        kind %in% c("row_count", "primary_key_unique",
+        kind %in% c("primary_key_unique",
           "parent_key", "unique_key", "at_least_one")) {
       rule <- create_generated_rule_descriptor(id, kind, severity, sheet = target)
+      entry <- check_generated_rule(entry, rule, context)
       rule$value <- entry$value
-      if (kind != "row_count") {
-        keys <- if (kind == "parent_key") entry$value$fields else entry$value
-        key_ids <- paste(target, unlist(keys, use.names = FALSE), sep = ".")
-        if (!length(keys) || !all(key_ids %in% names(fields)))
-          stop("Unknown key field in saved rule: ", id, call. = FALSE)
-        rule$key_fields <- fields[key_ids]
-      }
+      rule$key_fields <- entry$key_fields
     } else stop("Unknown generated rule: ", id, call. = FALSE)
     rule$value <- entry$value
     rules[[length(rules) + 1L]] <- rule
@@ -169,14 +164,15 @@ bind_generated_rules <- function(documents, model) {
     class = "validation_plan")
 }
 
-#' Bind custom rules to callbacks
+#' Bind business rules to callbacks
 #' @param documents Parsed rulesets.
 #' @param sheets,fields Named sheet and field definitions from the model.
 #' @param checks Named callback functions.
-#' @return Custom rules in document order.
+#' @return Business rules in document order.
 #' @keywords internal
-bind_custom_rules <- function(documents, sheets, fields, checks) {
+bind_business_rules <- function(documents, sheets, fields, checks) {
   rules <- list()
+  context <- list(sheets = sheets, fields = fields)
   for (document in documents) for (stage in names(document$stages)) {
     entries <- document$stages[[stage]]
     check_custom_rules(entries, stage)
@@ -194,9 +190,21 @@ bind_custom_rules <- function(documents, sheets, fields, checks) {
       }
       name <- validation_callback_name(stage, target$control)
       check <- checks[[name]]
+      severity <- if (is.null(rule$severity)) "error" else rule$severity
+      description <- if (is.null(rule$description)) id else rule$description
+      if (is.null(check) && stage == "content" && target$control == "pattern") {
+        if (is.null(field))
+          stop(id, ": pattern requires a field target", call. = FALSE)
+        descriptor <- create_generated_rule_descriptor(id, "pattern", severity, sheet, field$id)
+        descriptor$description <- description
+        entry <- rule[setdiff(names(rule), "description")]
+        descriptor$value <- check_generated_rule(entry, descriptor, context)$value
+        rules[[length(rules) + 1L]] <- descriptor
+        next
+      }
       if (is.null(check)) stop("Missing custom check: ", name, " (", id, ")", call. = FALSE)
       arguments <- names(formals(check))
-      missing_arguments <- setdiff(c("inputs", "context", "parameters"), arguments)
+      missing_arguments <- setdiff(c("inputs", "context", "settings"), arguments)
       signature_issues <- c(
         if ("..." %in% arguments) "'...' is not allowed.",
         if (length(missing_arguments)) paste0("Missing arguments: ", paste(missing_arguments, collapse = ", "))
@@ -205,57 +213,90 @@ bind_custom_rules <- function(documents, sheets, fields, checks) {
         stop("Invalid callback signature: ", name, " (", id, "). ",
           paste(signature_issues, collapse = " "), call. = FALSE)
       }
-      severity <- if (is.null(rule$severity)) "error" else rule$severity
-      description <- if (is.null(rule$description)) id else rule$description
       inputs <- if (is.null(rule$inputs)) list() else rule$inputs
       form.model::require_unique_named_list(inputs, paste(id, "inputs"))
       for (input in inputs) {
         form.model::require_nonempty_string(input, "input field ID")
         if (!input %in% names(fields)) stop("Unknown business-rule input field: ", input, " (", id, ")", call. = FALSE)
       }
-      parameters <- rule[setdiff(names(rule), c("severity", "description", "inputs"))]
-      parameters$sheet <- sheet
-      parameters$field <- field$id
+      settings <- rule[setdiff(names(rule), c("severity", "description", "inputs"))]
+      settings$sheet <- sheet
+      settings$field <- field$id
       descriptor <- create_validation_rule(
-        id, check, severity, description, parameters, stage = stage, inputs = inputs)
+        id, check, severity, description, parameters = settings, stage = stage, inputs = inputs)
       descriptor$sheet <- sheet
       descriptor$field <- field$id
+      checker_name <- paste0("check_", name)
+      checker <- checks[[checker_name]]
+      if (!is.null(checker)) {
+        tryCatch(checker(rule, descriptor, context), error = function(error) {
+          stop("Invalid settings for ", id, " (", checker_name, "): ",
+            conditionMessage(error), call. = FALSE)
+        })
+      }
       rules[[length(rules) + 1L]] <- descriptor
     }
   }
   rules
 }
 
-#' Check generated rule entries
-#' @param rules Expanded field-rule mappings.
-#' @param path Source path for errors.
-#' @return Invisible `NULL`, or an error.
+check_rule_field_names <- function(keys, label) {
+  if (!is.list(keys) || !length(keys) || !is.null(names(keys)))
+    stop(label, ": expected a nonempty list of field names", call. = FALSE)
+  for (key in keys) form.model::require_nonempty_string(key, paste(label, "field name"))
+  duplicate <- anyDuplicated(keys)
+  if (duplicate) stop(label, ": duplicate field: ", keys[[duplicate]], call. = FALSE)
+}
+
+resolve_rule_fields <- function(keys, sheet, fields, label) {
+  ids <- paste(sheet, unlist(keys, use.names = FALSE), sep = ".")
+  selected <- fields[ids]
+  on_sheet <- vapply(selected, function(field) identical(field$sheet, sheet), logical(1))
+  if (!length(keys) || !all(on_sheet))
+    stop(label, ": unknown key field on ", sheet, ": ", paste(ids[!on_sheet], collapse = ", "), call. = FALSE)
+  selected
+}
+
+check_rule_pattern <- function(pattern, id, setting) {
+  form.model::require_nonempty_string(pattern, paste(id, setting))
+  tryCatch(suppressWarnings(grepl(pattern, "", perl = TRUE)),
+    error = function(e) stop(id, ": invalid ", setting, ": ", conditionMessage(e), call. = FALSE))
+}
+
+#' Check one generated YAML declaration when binding a saved plan
+#' @param entry Parsed YAML declaration for this rule.
+#' @param rule Rule descriptor identifying the stage, control and target.
+#' @param context Model sheets and fields for resolving rule settings.
+#' @return The checked entry with any resolved settings or key fields.
 #' @keywords internal
-check_generated_rules <- function(rules, path) {
-  for (id in names(rules)) {
-    rule <- rules[[id]]
-    form.model::require_unique_named_list(rule, paste(path, id))
-    control <- parse_validation_rule_id(id)$control
-    requires_value <- generated_rule_requires_value(control)
-    if (requires_value && is.null(rule$value)) {
-      stop(path, ": generated rule requires a value: ", id, call. = FALSE)
-    }
-    if (!requires_value && "value" %in% names(rule)) {
-      stop(path, ": generated rule takes no value; use {} or specify severity: ", id, call. = FALSE)
-    }
-    allowed <- c(if (requires_value) "value", "severity", if (control %in% c("enum", "reference")) "ignore_case")
-    if (length(setdiff(names(rule), allowed))) {
-      stop(path, ": unexpected properties for generated rule: ", id, call. = FALSE)
-    }
-    if ("ignore_case" %in% names(rule) &&
-        (!is.logical(rule$ignore_case) || length(rule$ignore_case) != 1L || is.na(rule$ignore_case))) {
-      stop(path, ": ignore_case must be true or false: ", id, call. = FALSE)
-    }
-    if (!is.null(rule$severity) && !rule$severity %in% c("error", "warning", "info")) {
-      stop(path, ": generated severity must be error, warning, info or omitted: ", id, call. = FALSE)
-    }
+check_generated_rule <- function(entry, rule, context) {
+  id <- rule$id
+  stage <- rule$stage
+  form.model::require_unique_named_list(entry, paste(stage, id))
+  requires_value <- generated_rule_requires_value(rule$kind)
+  if (requires_value && is.null(entry$value))
+    stop(stage, ": generated rule requires a value: ", id, call. = FALSE)
+  if (!requires_value && "value" %in% names(entry))
+    stop(stage, ": generated rule takes no value; use {} or specify severity: ", id, call. = FALSE)
+  if (!is.null(entry$severity) && !entry$severity %in% c("error", "warning", "info"))
+    stop(stage, ": generated severity must be error, warning, info or omitted: ", id, call. = FALSE)
+
+  name <- paste0("check_", validation_callback_name(stage, rule$kind))
+  check <- get0(name, envir = environment(check_generated_rule), mode = "function", inherits = FALSE)
+  if (is.null(check)) return(check_rule_options(entry, rule))
+  check(entry, rule, context)
+}
+
+# All generated rules allow severity. Some also accept a named boolean option.
+check_rule_options <- function(entry, rule, flags = character()) {
+  if (length(setdiff(names(entry), c("value", "severity", flags))))
+    stop(rule$stage, ": unexpected properties for generated rule: ", rule$id, call. = FALSE)
+  for (name in intersect(flags, names(entry))) {
+    value <- entry[[name]]
+    if (!is.logical(value) || length(value) != 1L || is.na(value))
+      stop(rule$stage, ": ", name, " must be true or false: ", rule$id, call. = FALSE)
   }
-  invisible(NULL)
+  entry
 }
 
 #' Check structural and business rule entries
@@ -373,7 +414,7 @@ parse_validation_rule_id <- function(id) {
   parts <- strsplit(id, "/", fixed = TRUE)[[1L]]
   scope <- if (length(parts) == 2L) "sheet" else "field"
   target <- if (scope == "sheet") parts[[1L]] else paste(parts[1:2], collapse = ".")
-  list(scope = scope, sheet = parts[[1L]], id = target, control = tail(parts, 1L))
+  list(scope = scope, sheet = parts[[1L]], id = target, control = parts[[length(parts)]])
 }
 
 # Writing ---------------------------------------------------------

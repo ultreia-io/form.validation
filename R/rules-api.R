@@ -9,7 +9,7 @@
 #' Structural callbacks run with all other structural checks and gate content.
 #' Field findings or execution failures never suppress business checks.
 #' @param id One unique nonempty rule ID. IDs must not collide with generated IDs.
-#' @param check Function accepting `inputs`, `context`, and `parameters`.
+#' @param check Function accepting `inputs`, `context`, and `settings`.
 #'   Return `NULL` on success or rows from [`create_validation_finding()`][form.validation::create_validation_finding] on failure.
 #'   Signal [`signal_validation_incomplete()`][form.validation::signal_validation_incomplete] when prerequisites are missing.
 #'   `inputs` contains prepared fields under their declared names.
@@ -25,14 +25,14 @@
 #'   before any field or business check, even when another structural check fails.
 #' @param severity Finding severity: `"error"`, `"warning"`, or `"info"`.
 #' @param description Short explanation of what the rule checks.
-#' @param parameters Named list of rule-specific values passed as the callback’s `parameters`.
+#' @param parameters Named list of rule-specific values passed as the callback’s `settings`.
 #' @param inputs Named list mapping callback input names to model field IDs.
 #'   This is separate from caller-supplied `config$custom`.
 #' @return A `validation_rule` list holding the ID, callback, severity, and description.
 #' @examples
 #' # Prepare rule.
 #' validation_custom_rule <- create_validation_rule(
-#'   "review/source", function(inputs, context, parameters) {
+#'   "review/source", function(inputs, context, settings) {
 #'   if (!"Observations" %in% names(context$data)) {
 #'     create_validation_finding("Observations are missing", sheet = "Observations")
 #'   }
@@ -72,8 +72,7 @@ create_validation_rule <- function(id, check, severity = "error", description = 
 #' @details Supported declarations include declared sheets, sheet order,
 #'   exact table widths, minimum fixed-cell dimensions, mandatory fields,
 #'   all nine field types, enums, bounds, patterns, uniqueness, reference matching,
-#'   and same-sheet conditional requiredness. Generated content rules also report
-#'   table row counts as information.
+#'   and same-sheet conditional requiredness.
 #'   Sequence declarations generate consecutive numbering checks in worksheet order, within each group.
 #'   Declared primary keys generate mandatory field rules for each component,
 #'   plus a sheet-level uniqueness check for complete keys.
@@ -142,11 +141,6 @@ create_validation_plan <- function(model, rules = list()) {
       rule$value <- structure_values[[kind]]
       generated[[length(generated) + 1L]] <- rule
     }
-    if (layout$kind == "table") {
-      rule <- create_generated_rule_descriptor(paste(sheet_name, "row_count", sep = "/"),
-        "row_count", severity = "info", sheet = sheet_name, stage = "content")
-      generated[[length(generated) + 1L]] <- rule
-    }
     for (field in fields) {
       type_rule <- paste0("type_", field$type)
       if (!type_rule %in% names(validation_type_checks)) {
@@ -154,7 +148,7 @@ create_validation_plan <- function(model, rules = list()) {
       }
       unsupported <- setdiff(names(field),
                              c("id", "name", "sheet", "location", "row", "column", "type",
-                               "mandatory", "enum", "enum_ignore_case", "minimum", "maximum", "maximum_field",
+                               "mandatory", "enum", "enum_ignore_case", "enum_severity", "minimum", "maximum", "minimum_field", "maximum_field",
                                "pattern", "sequence", "unique",
                                "reference", "required_field"))
       if (length(unsupported)) stop("Unsupported constraints: ", paste(unsupported, collapse = ", "), call. = FALSE)
@@ -163,11 +157,15 @@ create_validation_plan <- function(model, rules = list()) {
       }
       kinds <- c(if (field$mandatory || field$name %in% primary_key) "mandatory",
                  if (!is.null(field$required_field)) "required_field", type_rule,
-                 intersect(c("reference", "enum", "minimum", "maximum", "maximum_field", "pattern", "sequence", "unique"),
+                 intersect(c("reference", "enum", "minimum", "maximum", "minimum_field", "maximum_field", "pattern", "sequence", "unique"),
                            names(field)))
+      pattern <- field$pattern
+      if (is.character(pattern)) pattern <- list(value = pattern)
       for (kind in kinds) {
         if (kind == "unique" && !isTRUE(field$unique)) next
-        severity <- if (kind %in% c("reference")) field[[kind]]$severity else "error"
+        declaration <- field[[kind]]
+        severity <- if (kind == "enum") field$enum_severity else if (is.list(declaration)) declaration$severity
+        if (is.null(severity)) severity <- "error"
         rule <- create_generated_rule_descriptor(paste(sheet_name, field$name, kind, sep = "/"), kind,
                             severity, sheet_name, field$id, stage = "content")
         if (kind == "reference") {
@@ -177,8 +175,17 @@ create_validation_plan <- function(model, rules = list()) {
           if (is.null(lookup)) stop("Resolve named lookups before generating rules: ", field$id, call. = FALSE)
           rule$ignore_case <- lookup$ignore_case
           rule$value <- list(id = key, matching = lookup$matching)
+        } else if (kind %in% bound_controls && is.list(declaration)) {
+          rule$value <- if (kind %in% c("minimum_field", "maximum_field")) declaration$field else declaration$value
+          if (isTRUE(declaration$exclusive)) rule$exclusive <- TRUE
+        } else if (kind == "pattern") {
+          rule$value <- pattern$value
         } else if (generated_rule_requires_value(kind)) {
-          rule$value <- field[[kind]]
+          rule$value <- declaration
+          if (kind == "sequence") {
+            rule$value$severity <- NULL
+            rule$value$pattern <- pattern$value
+          }
           if (kind == "enum") rule$ignore_case <- field$enum_ignore_case
         }
         generated[[length(generated) + 1L]] <- rule
@@ -244,7 +251,7 @@ read_validation_schema <- function(version = "1.0.0") {
 #' @param name Prefix shared by the generated and business rule filenames.
 #' @param directory Directory containing `<name>-generated-validation.yaml` and optionally
 #'   `<name>-business-validation.yaml`.
-#' @param checks Named callback functions for custom rules.
+#' @inheritParams read_validation_plan_from_rulesets
 #' @param lookup_configuration Optional catalogue configuration for model metadata.
 #' @param model Form model in memory. Defaults to the named model in the rules directory.
 #' @param business Additional business YAML paths in execution order.
@@ -267,17 +274,30 @@ load_named_validation_plan <- function(name, directory, checks = list(), lookup_
 #' Read a validation plan from explicit rule files
 #' @param paths YAML paths in execution order, generated file first, then business files.
 #' @param model In-memory form model supplying the positions of fields and the callback context.
-#' @param checks Named callback functions, named `rule_<stage>_<control>` using the last component of each custom rule ID.
+#' @param checks Named functions for business rules. Use `rule_<stage>_<control>`
+#'   for validation callbacks and `check_rule_<stage>_<control>` for optional
+#'   settings checks performed during plan loading.
 #' @return A `validation_plan` for [`validate_data()`][form.validation::validate_data].
 #' @details Reads the saved structure and ordered rules. The model locates fields.
-#'   The YAML supplies the checks and their parameters.
+#'   The YAML supplies the checks and their settings.
 #'   Business rule IDs use `<sheet_name>/<control>` or `<sheet_name>/<field_name>/<control>`.
-#'   Use `inputs` to bind named fields. Other rule values and the target
-#'   sheet and optional field ID are passed in `parameters`.
+#'   Field rules named `pattern` in the content stage can use the built-in
+#'   callback. Supply the regular expression as `value` and set `severity` if
+#'   needed. Supply a named function in `checks` to bind an R callback to a
+#'   business rule explicitly.
+#'   For supplied callbacks, use `inputs` to bind named fields. Other rule
+#'   values and the target
+#'   sheet and optional field ID are passed in `settings`.
 #'   Severity defaults to `error`, and description to the rule ID.
 #'   Supply the callbacks explicitly. Declare `inputs`, `context` and
-#'   `parameters` as named arguments. The loader rejects `...`.
+#'   `settings` as named arguments. The loader rejects `...`.
 #'   A signature error identifies the callback, rule ID and missing arguments.
+#'
+#'   An optional settings checker receives `entry` (the parsed YAML entry),
+#'   `rule` (the rule descriptor, including its target and resolved inputs),
+#'   and `context` (the model’s `sheets` and `fields`).
+#'   Signal an error to reject the declaration. The loader ignores the return
+#'   value and includes the rule ID and checker name in any error.
 #' @seealso [`load_named_validation_plan()`][form.validation::load_named_validation_plan], [`read_validation_schema()`][form.validation::read_validation_schema]
 #' @export
 read_validation_plan_from_rulesets <- function(paths, model, checks = list()) {
@@ -291,7 +311,7 @@ read_validation_plan_from_rulesets <- function(paths, model, checks = list()) {
   if (length(unique(versions)) != 1L) stop("Different rules_version values", call. = FALSE)
   version <- versions[[1L]]
   plan <- bind_generated_rules(documents, model)
-  business <- bind_custom_rules(documents[-1L], plan$sheets, plan$fields, checks)
+  business <- bind_business_rules(documents[-1L], plan$sheets, plan$fields, checks)
   ids <- c(vapply(plan$rules, `[[`, character(1), "id"),
            vapply(business, `[[`, character(1), "id"))
   if (anyDuplicated(ids)) stop("Duplicate rule IDs across validation files", call. = FALSE)
@@ -333,6 +353,7 @@ write_named_validation_rules <- function(name, directory, version = "1.0.0", ove
 #'   Each generation uses the model's enum settings and the resolved catalogue
 #'   lookups. The generated file records `ignore_case: false` for case-sensitive
 #'   comparisons and omits the option for the case-insensitive default.
+#'   It writes any non-default finding severity on the rule itself.
 #' @seealso [`write_named_validation_rules()`][form.validation::write_named_validation_rules], [`read_validation_plan_from_rulesets()`][form.validation::read_validation_plan_from_rulesets]
 #' @export
 write_validation_rules <- function(model, generated_path, version = "1.0.0", overwrite = FALSE) {

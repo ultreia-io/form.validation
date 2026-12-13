@@ -32,6 +32,7 @@ edit the form and regenerate when its definition changes.
 Each generation uses the model's enum settings and the resolved catalogue
 lookups. The generated file records \code{ignore_case: false} for case-sensitive
 comparisons and omits the option for the case-insensitive default.
+It writes any non-default finding severity on the rule itself.
 }
 \seealso{
 \code{\link[=write_named_validation_rules]{write_named_validation_rules()}}, \code{\link[=read_validation_plan_from_rulesets]{read_validation_plan_from_rulesets()}}

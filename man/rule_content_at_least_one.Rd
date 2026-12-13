@@ -4,16 +4,30 @@
 \alias{rule_content_at_least_one}
 \title{Check that populated rows supply a selected value}
 \usage{
-rule_content_at_least_one(inputs, context, parameters)
+rule_content_at_least_one(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the table and \code{key_fields} gives the field
-definitions to check.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{\code{fields} identifies all fields used to detect populated rows.
-The worksheet data, options and cache supply their prepared values.}
+\ifelse{latex}{\preformatted{inputs
++-- target
+|   `-- sheet   Worksheet name from the YAML rule ID
+`-- key_fields   Selected fields in declaration order
+    `-- [[i]]   One field definition
+        `-- id   Full field ID (sheet.field)}}{\preformatted{inputs
+├── target
+│   └── sheet   Worksheet name from the YAML rule ID
+└── key_fields   Selected fields in declaration order
+    └── [[i]]   One field definition
+        └── id   Full field ID (sheet.field)}}}
 
-\item{parameters}{\code{value} lists the selected field names.}
+\item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data and field definitions.
+A row is populated if any declared field contains a value.}
+
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
+   \code{fields} \tab Yes \tab — \tab Fields to check. At least one must be filled on each populated row. \cr
+}}
 }
 \value{
 One finding per populated row where all selected fields are empty.
@@ -21,10 +35,12 @@ One finding per populated row where all selected fields are empty.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/at_least_one} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/at_least_one: [<field_name>, ...]}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry warns when a populated row in \code{Notes} leaves category, count and
+confirmation empty.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:
@@ -33,8 +49,8 @@ Generated rule ID \verb{<sheet_name>/at_least_one} in the \code{content} stage.
       severity: warning
 }\if{html}{\out{</div>}}
 
-A populated note with no category, count or confirmation receives a warning.
-A count of zero satisfies the check.
+A populated note receives a warning when category, count and confirmation are all
+missing, while a count of zero satisfies the rule.
 }
 
 \keyword{internal}

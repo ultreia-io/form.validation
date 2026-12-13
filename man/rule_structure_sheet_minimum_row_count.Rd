@@ -2,35 +2,42 @@
 % Please edit documentation in R/rules-structure.R
 \name{rule_structure_sheet_minimum_row_count}
 \alias{rule_structure_sheet_minimum_row_count}
-\title{Check the minimum worksheet height}
+\title{Check the minimum number of worksheet rows}
 \usage{
-rule_structure_sheet_minimum_row_count(inputs, context, parameters)
+rule_structure_sheet_minimum_row_count(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the fixed-cell worksheet.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{\code{data} supplies its worksheet grid.}
+\ifelse{latex}{\preformatted{inputs$target
+`-- sheet   Worksheet name from the YAML rule ID}}{\preformatted{inputs$target
+└── sheet   Worksheet name from the YAML rule ID}}}
 
-\item{parameters}{\code{value} is the minimum number of rows.}
+\item{context}{\code{data} contains the submitted worksheets, indexed by name.}
+
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
+   \code{minimum_row_count} \tab Yes \tab — \tab Minimum number of worksheet rows. \cr
+}}
 }
 \value{
-A finding if the grid has too few rows, or \code{NULL}.
+A finding if the worksheet has too few rows, or \code{NULL}.
 }
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/sheet_minimum_row_count} in the \code{structure} stage.
+\strong{Rule format:} \verb{<sheet_name>/sheet_minimum_row_count: <minimum_row_count>}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry requires at least five rows in \code{Metadata}.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   structure:
     Metadata/sheet_minimum_row_count: 5
 }\if{html}{\out{</div>}}
 
-A Metadata grid with four rows receives a finding. A grid with five or more
-rows meets the minimum.
+A Metadata sheet with four rows produces a finding because five rows are required.
 }
 
 \keyword{internal}

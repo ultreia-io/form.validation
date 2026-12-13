@@ -4,34 +4,55 @@
 \alias{rule_content_type_number}
 \title{Check that each supplied value is a finite number.}
 \usage{
-rule_content_type_number(inputs, context, parameters)
+rule_content_type_number(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{field} identifies the field. \code{cells} supplies the original
-values, their physical coordinates and the mask of filled cells.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{Unused.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
+`-- sheet   Worksheet name}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+└── sheet   Worksheet name}}
 
-\item{parameters}{Unused. This rule takes no value.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- filled     TRUE for each supplied value
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── filled     TRUE for each supplied value
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
+
+\item{settings}{This rule takes no settings.}
 }
 \value{
 Findings for supplied values that fail the type check.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/type_number}.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/type_number: \{\}}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry checks that each supplied length is a finite number.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:
     Observations/length/type_number: \{\}
 }\if{html}{\out{</div>}}
 
-\code{12.5} passes. The text \code{"12.5"} produces a type finding if supplied directly
-to the rule.
+The rule accepts the number \code{12.5} and reports a type finding if it receives the text
+\code{"12.5"}.
 }
 
 \keyword{internal}

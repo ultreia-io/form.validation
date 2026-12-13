@@ -1,23 +1,51 @@
 # Validation specification
 
-The validation files describe which checks to run against a form model and in what order. The form model supplies the declarations used to generate checks. Custom checks are supplied as R callbacks.
+A form model describes the workbook’s structure and the constraints on its data.
 
-Validation currently runs rules in two stages, in this order:
+Two kinds of YAML files describe the rules.
 
-1. **`structure`** checks the layout of the input, including which sheets are present, their order and their dimensions.
-2. **`content`** checks the data in those sheets, including individual field values, keys and relationships between rows.
+- **Generated rules** translate the model’s declarations into checks.
+- **Business rules** add checks for the form’s specific needs. This file is optional.
 
-## 1 Schema validation {#schema-validation}
+The engine loads these rules into a plan that can be reused across workbooks.
 
-The schema describes generated and business rule files. When loading a plan, `form.validation` checks their structure, model identity and rules version. A structural check with an expected value records it in the rule. Loading a plan reads the ordered structure and content rules directly from YAML.
+For each workbook, the result reports what the checks found and which checks completed.
 
-[Download the validation schema (YAML)](https://ultreia-io.github.io/form.validation/schema/validation-1.0.0.yaml){download="validation-1.0.0.yaml"}
+## 1. Validation principles {#validation-principles}
 
-## 2 Validation files at a glance {#organize-the-validation-files}
+### 1.1 Stages {#structure-ruleset}
 
-The survey example includes these rule files and callbacks.
+The stage determines when a rule runs. The engine executes the stages in order:
 
-Table: Survey validation files
+1. **Structure** checks the workbook layout, including sheet presence, order and dimensions. The engine runs every structure rule, including business rules.
+2. **Content** checks the data in those sheets, including field values, keys and relationships between rows. It starts only after the structure stage passes.
+
+**If a structure check reports an error, fails to execute or is incomplete, the engine skips the entire content stage.**
+
+### 1.2 Scope {#rule-scope}
+
+The scope identifies what the rule checks:
+
+- **Sheet** — The target is a worksheet. Checking a sheet’s position is a structure rule. Checking that its primary key is unique across rows is a content rule. Both have sheet scope.
+- **Field** — The target is a named field on a worksheet. A rule may read a companion field, for example when a unit is required whenever a length is supplied.
+
+### 1.3 Severity {#severity}
+
+A rule’s severity determines how its findings affect the validation result. Every finding from the rule inherits that severity.
+
+| Severity | Meaning | Effect on validation |
+| --- | --- | --- |
+| `error` (default) | The workbook violates a requirement. | Any error finding makes the workbook invalid. A structure error also blocks the content stage. |
+| `warning` | The workbook contains something to review. | Validation continues. The workbook can pass with warnings. |
+| `info` | The finding records an observation about the workbook. | Validation continues. The observation has no effect on validity. |
+
+Severity applies to findings. If a callback fails or cannot complete its check, the engine records that separately in the [execution results](#result-fields).
+
+## 2. Validation files (YAML) {#organize-the-validation-files}
+
+The YAML puts the validation principles into practice. Each rule sits under its
+stage, names its target in its ID and can set the severity of its findings. The
+survey files show how the generated and business rules fit together.
 
 | File                                                                        | Purpose                                              |
 | --------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -25,299 +53,87 @@ Table: Survey validation files
 | [`business-validation.yaml`](https://ultreia-io.github.io/form.validation/examples/survey/business-validation.yaml)   | Declares the survey’s custom business check.         |
 | [`business.R`](https://ultreia-io.github.io/form.validation/examples/survey/business.R)                               | Implements the R callback for that check.            |
 
-## 3 Shared document header {#document-header}
+### 2.1 Shared header and stages {#document-header}
 
-Each generated or business ruleset identifies the format, the rules version and the form model it applies to.
-
-Table: Syntax of the shared header
-
-| Property                   | Required | Purpose                             |
-| -------------------------- | -------- | ----------------------------------- |
-| `schema_version`           | Yes      | Selects the validation YAML format. |
-| `rules_version`            | Yes      | Identifies a revision of the rules. |
-| [`model`](#model-identity) | Yes      | Identifies the expected form model. |
-
-### 3.1 Schema and rules versions {#schema-and-rules-versions}
-
-Use the string `"1.0.0"` for `schema_version`. Use the same non-empty `rules_version` string in every rule file loaded together.
-
-The survey uses rules version `"1"` for form model version `"1.0.0"`.
+Both rule files use the same header. The top-level `stages` mapping contains the rules to run. This excerpt shows one entry from each stage of the survey’s generated file:
 
 ```yaml
 schema_version: "1.0.0"
 rules_version: "1"
-model:
-  id: survey
-  version: "1.0.0"
-```
-
-### 3.2 Model identity (`model`) {#model-identity}
-
-The two properties must match the identity of the model supplied to the reader.
-
-Table: Syntax of `model`
-
-| Property  | Required | Purpose                           |
-| --------- | -------- | --------------------------------- |
-| `id`      | Yes      | Matches the form model’s ID.      |
-| `version` | Yes      | Matches the form model’s version. |
-
-## 4 Loading rule files {#validation-process}
-
-Load the generated rules first. For a named form, `load_named_validation_plan()` then loads the matching business file if it exists. Additional business files run in the order supplied within each stage.
-
-## 5 Structural checks {#structure-ruleset}
-
-Both files can contribute rules to a stage. The validator runs every rule under `stages.structure`, in file order. A structural error or an unfinished structural rule blocks the entire content stage. Structural warnings can be reported while validation continues.
-
-The survey expects six sheets. Metadata uses fixed cells and must reach row 5 and column 3. Observations is a table with exactly eleven columns. These are some of its generated checks.
-
-```yaml
+model: {id: survey, version: "1.0.0"}
 stages:
   structure:
-    Metadata/sheet_present: {}
-    Metadata/sheet_position: 1
-    Metadata/sheet_minimum_row_count: 5
-    Metadata/sheet_minimum_column_count: 3
     Observations/sheet_present: {}
-    Observations/sheet_position: 2
-    Observations/sheet_column_count: 11
-```
-
-Each sheet has its own presence, relative position and dimension checks. Position checks compare only declared sheets present in the input. The validator ignores additional sheets. Fixed-cell minima allow larger sheets.
-
-Content rules follow the same sheet order. Each table’s block starts with its informational row count. The comment above each sheet counts its declared rules by severity for that stage.
-
-## 6 Generated rules {#read-a-rule}
-
-The generated ruleset records the checks derived from the form model. The supplied form model locates fields in the input. The YAML specifies the checks to execute. The first segment of a rule ID is the worksheet name. In a field rule ID, the second segment is the field name. Use `<sheet_name>/<check>` for a worksheet and `<sheet_name>/<field_name>/<check>` for one of its fields.
-
-Table: Syntax of a generated rule entry
-
-| Property      | Required | Purpose                                                       |
-| ------------- | -------- | ------------------------------------------------------------- |
-| `value`       | Conditional | Carries the parameter when the rule needs one.               |
-| `severity`    | No       | Records the generated severity. The default is `error`.       |
-| `ignore_case` | No       | Records case-sensitive matching from the model or catalogue lookup. |
-
-The generated YAML records the rule IDs, order, values, severities and case settings used at execution. After changing a constraint, change its model declaration and regenerate the rules. See [Reference matching](#reference-matching) for how case settings are resolved.
-
-> **Convention over configuration**
->
-> Use `{}` for a rule with no parameter, such as `mandatory` or `type_latitude`. The entry itself declares the check. If you need to set its severity, supply just `severity` in the mapping.
->
-> A scalar or sequence directly under a rule ID is shorthand for its `value`. Use a mapping to write `value` alongside other properties.
-
-### 6.1 From model declarations to validation rules {#from-model-declarations-to-validation-rules}
-
-Start with a declaration in the left column to find its rule ID in the generated YAML. Each rule ID links to the R callback that executes it. In the IDs below, `S` stands for the sheet name and `F` for the field name.
-
-Table: Sheet structure — generated under `stages.structure`
-
-| Model declaration | Generated rule ID | What it checks |
-| --- | --- | --- |
-| An entry under `sheets` | [`S/sheet_present`](reference/rule_structure_sheet_present.html) | The declared sheet exists. |
-| Order of entries under `sheets` | [`S/sheet_position`](reference/rule_structure_sheet_position.html) | The sheet appears in the declared order relative to other present, declared sheets. |
-| `layout.kind: cells` and field locations | [`S/sheet_minimum_row_count`](reference/rule_structure_sheet_minimum_row_count.html) | The sheet reaches the largest declared row. |
-| `layout.kind: cells` and field locations | [`S/sheet_minimum_column_count`](reference/rule_structure_sheet_minimum_column_count.html) | The sheet reaches the largest declared column. |
-| `layout.kind: table` and the entries under `fields` | [`S/sheet_column_count`](reference/rule_structure_sheet_column_count.html) | The column count equals the number of declared fields. |
-
-For table sheets, `layout.start_row` locates the first data row. The generator also emits [`S/row_count`](reference/rule_content_row_count.html) under `stages.content`. This informational rule reports how many rows were loaded. It requires no expected count in the model.
-
-Table: Table keys and row constraints — generated under `stages.content`
-
-| Model declaration | Generated rule ID | What it checks |
-| --- | --- | --- |
-| `primary_key: [station, observation_id]` | [`S/station/mandatory`](reference/rule_content_mandatory.html), [`S/observation_id/mandatory`](reference/rule_content_mandatory.html) | Each component has a value. A component also marked `mandatory: true` gets this check only once. |
-| Same `primary_key` | [`S/primary_key_unique`](reference/rule_content_primary_key_unique.html) | Complete, correctly typed keys are unique across rows. |
-| `parent_key` | [`S/parent_key`](reference/rule_content_parent_key.html) | A complete, correctly typed child key matches a parent primary key. Omitting `fields` uses the parent’s key field names. |
-| `unique_key` | [`S/unique_key`](reference/rule_content_unique_key.html) | Complete, correctly typed combinations are unique. Rows with a missing component are allowed. |
-| `at_least_one.fields` | [`S/at_least_one`](reference/rule_content_at_least_one.html) | Each populated row supplies at least one listed field. The declaration can set the finding’s severity. |
-
-Table: Field types and constraints — generated under `stages.content`
-
-| Model declaration | Generated rule ID | What it checks |
-| --- | --- | --- |
-| `type` | [`S/F/type_<type>`](#field-type-checks) | A supplied value conforms to the field’s declared type. |
-| `mandatory: true` | [`S/F/mandatory`](reference/rule_content_mandatory.html) | The field has a value. |
-| `required_field` | [`S/F/required_field`](reference/rule_content_required_field.html) | The field has a value when the named field is filled. |
-| `unique: true` | [`S/F/unique`](reference/rule_content_unique.html) | Supplied values are distinct across table rows. |
-| `enum` | [`S/F/enum`](reference/rule_content_enum.html) | The value belongs to the allowed list. The rule carries the effective case setting for text. |
-| `reference` | [`S/F/reference`](reference/rule_content_reference.html) | The value matches a catalogue record using the resolved lookup’s matching and case settings. The binding supplies the severity. |
-| `minimum` | [`S/F/minimum`](reference/rule_content_minimum.html) | The value is greater than or equal to the lower bound. |
-| `maximum` | [`S/F/maximum`](reference/rule_content_maximum.html) | The value is less than or equal to the upper bound. |
-| `maximum_field` | [`S/F/maximum_field`](reference/rule_content_maximum_field.html) | The value is less than or equal to the named field’s value in the same record. |
-| `pattern` | [`S/F/pattern`](reference/rule_content_pattern.html) | The text matches the regular expression. |
-| `sequence` | [`S/F/sequence`](reference/rule_content_sequence.html) | Numbering starts at `start` and advances by one in sheet order within each `group_by` combination. |
-
-### 6.2 Content checks {#generated-field-checks}
-
-The content stage covers checks on fields and checks on rows or keys. Field rule IDs follow `<sheet_name>/<field_name>/<check>`. The check names follow the model declarations for `mandatory`, `required_field`, `enum`, `minimum`, `maximum`, `maximum_field`, `pattern`, `unique`, `sequence` and `reference`.
-
-#### Type checks {#field-type-checks}
-
-The field type selects a dedicated rule. For example, an integer field generates `type_integer: {}`. Each callback checks the supplied cell value. Presence is checked by the applicable presence rule.
-
-| Field type | Generated rule ID |
-| ---------- | ----------------- |
-| `string` | [`S/F/type_string`](reference/rule_content_type_string.html) |
-| `email` | [`S/F/type_email`](reference/rule_content_type_email.html) |
-| `integer` | [`S/F/type_integer`](reference/rule_content_type_integer.html) |
-| `number` | [`S/F/type_number`](reference/rule_content_type_number.html) |
-| `latitude` | [`S/F/type_latitude`](reference/rule_content_type_latitude.html) |
-| `longitude` | [`S/F/type_longitude`](reference/rule_content_type_longitude.html) |
-| `boolean` | [`S/F/type_boolean`](reference/rule_content_type_boolean.html) |
-| `date` | [`S/F/type_date`](reference/rule_content_type_date.html) |
-| `datetime` | [`S/F/type_datetime`](reference/rule_content_type_datetime.html) |
-
-This extract from the survey requires an integer count from zero through 1000 and allows the listed units.
-
-```yaml
-content:
-  Observations/count/mandatory: {}
-  Observations/count/type_integer: {}
-  Observations/count/minimum: 0
-  Observations/count/maximum: 1000
-  Observations/unit/enum: [cm, m]
-```
-
-### 6.3 Primary and parent keys {#primary-keys}
-
-A primary key generates a mandatory check for each field in the key and a sheet-level uniqueness check. Each missing component produces one field finding. Uniqueness reports every row sharing a complete, correctly typed key. Type checks report incorrectly typed components separately.
-
-A parent key compares the complete, correctly typed child values with the parent sheet’s primary key, using the declared field order. Key findings keep their physical row numbers and the involved values.
-
-These survey rules identify observations and link samples to their parent observations.
-
-```yaml
-content:
-  Observations/station/mandatory: {}
-  Observations/observation_id/mandatory: {}
-  Observations/primary_key_unique: [station, observation_id]
-  Samples/parent_key:
-    value:
-      sheet: Observations
-      fields: [station, observation_id]
-```
-
-### 6.4 Unique keys and row completeness {#optional-composite-keys-and-row-completeness}
-
-A unique key checks complete, correctly typed combinations and reports every occurrence of a duplicate. A sheet can declare both primary and unique keys. Each is checked independently, and parent relationships use the primary key.
-
-A row completeness rule checks populated rows after preparation. Zero and `false` count as supplied values. A row is populated when any declared field has a supplied value. The rule uses the severity declared by `at_least_one`, with `error` as the default.
-
-The survey’s notes use three fields as a unique key and report a warning when a populated row supplies none of the selected details.
-
-```yaml
-content:
-  Notes/unique_key: [station, observation_id, category]
-  Notes/at_least_one:
-    value: [category, count, confirmed]
-    severity: warning
-```
-
-### 6.5 Consecutive numbering (`sequence`) {#sequences}
-
-A sequence check follows sheet order within each group, including when groups are interleaved. Findings give the expected number and cell location. Leading zeros in text identifiers are preserved.
-
-In the survey, numbers start at 1 for the samples of each station and observation.
-
-```yaml
-content:
-  Samples/sample_no/sequence:
-    value:
-      start: 1
-      group_by: [station, observation_id]
-```
-
-### 6.6 Generated table observations {#table-observations}
-
-Each table sheet gets a `row_count` observation. It reports the number of loaded data rows, including blank rows, as information.
-
-The survey includes the following observation for its `Observations` sheet.
-
-```yaml
-content:
-  Observations/row_count: {severity: info}
-```
-
-## 7 Custom rules {#custom-rules}
-
-Put custom callbacks in the business file under `stages.structure` or `stages.content`. Declare only the stages you use. Within a stage, business rules run after generated rules.
-
-Business and generated rules use the same ID format. Use `<sheet_name>/<control>` for a sheet or `<sheet_name>/<field_name>/<control>` for one field. The scope determines which model target the loader checks. The caller registers the function as `rule_<stage>_<control>`.
-
-Table: Syntax of a custom rule entry
-
-| Property      | Required | Purpose                                                               |
-| ------------- | -------- | --------------------------------------------------------------------- |
-| `severity`    | No       | Selects `error`, `warning` or `info`.                                 |
-| `description` | No       | Gives the rule a human-readable description.                          |
-| `inputs`      | No       | Maps input names to fully qualified model field IDs.                  |
-| Other keys    | No       | Supply static values in the callback’s `parameters` argument.        |
-
-The engine passes the target sheet as `parameters$sheet`. A field rule also receives its target field as `parameters$field`. An empty mapping adds no rule-specific parameters. A scalar or sequence supplies a parameter named `value`.
-
-Declare `inputs`, `context` and `parameters` as named arguments in the callback signature. The loader rejects `...`. The plan loader reports the callback name, the YAML rule ID and any missing arguments. The context contains the model, worksheet data, prepared catalogues and validation options.
-
-In the survey, `Observations/total_count` calls `rule_content_total_count()` with the prepared count field and a maximum total. See [Write a rule for two fields](https://ultreia-io.github.io/form.validation/articles/write-business-rule.html) for a callback that checks coordinates together.
-
-```yaml
-schema_version: "1.0.0"
-rules_version: "1"
-model:
-  id: survey
-  version: "1.0.0"
-stages:
   content:
-    Observations/total_count:
-      inputs:
-        count: Observations.count
-      severity: warning
-      description: Check the total count across observations.
-      maximum: 1000
+    Observations/count/type_integer: {}
 ```
+
+| Header property | Required value |
+| --- | --- |
+| `schema_version` | The format version as a string, currently `"1.0.0"`. |
+| `rules_version` | The same non-empty version string in every ruleset loaded together. |
+| `model` | The `id` and `version` of the form model supplied when loading the plan. |
+
+### 2.2 Rule declarations {#read-a-rule}
+
+A rule ID identifies the target and the check name.
+
+| Scope | Rule ID format | Target | Check name |
+| --- | --- | --- | --- |
+| Sheet | `<sheet_name>/<control>` | `<sheet_name>` | `<control>` |
+| Field | `<sheet_name>/<field_name>/<control>` | `<sheet_name>/<field_name>` | `<control>` |
+
+The value to the right of the ID supplies the rule settings. Use `{}` for a rule with no settings. A scalar or sequence is shorthand for its `value`. A mapping can carry named settings and an explicit [`severity`](#severity).
 
 > **Convention over configuration**
 >
-> You can omit `severity` to report an error or omit `description` to use the rule ID as its description.
+> Omit `severity` to report an error. For model constraints with configurable
+> severity, the generator writes `severity` on the generated rule only when
+> the model selects `warning` or `info`. Business YAML can also omit
+> `severity` when the default is suitable.
 
-## 8 Reference and enum matching {#reference-matching}
+The generator translates model declarations into checks and groups them by sheet within each stage. One declaration can produce several checks. The saved YAML determines which checks a plan executes. Regenerate it when the model constraints change. See the [Validation rule reference](validation-rule-reference.html) for the rules available in each stage.
 
-A reference rule contains a catalogue/table/lookup ID and a matching mode. Each eligible value must match exactly one reference row. A zero-match result and an ambiguous match both produce findings at the rule’s severity.
+### 2.3 Business rule settings {#custom-rules}
 
-The survey’s contact email binding generates the following rule.
+A business rule uses the same stages and ID format. Its YAML entry can declare
+a built-in `pattern` check for a field in the content stage. Supply the regular
+expression as `value` and use `severity: warning` to warn about mismatches.
+The loader verifies the expression when it reads the plan. [Pattern rule](reference/rule_content_pattern.html)
 
-```yaml
-content:
-  Metadata/contact_email/reference:
-    value:
-      id: registries/contacts/email
-      matching: exact
-    severity: warning
-```
+For a caller-supplied R callback, use the following properties.
 
-### 8.1 Case matching and aliases {#accept-alternate-reference-codes}
+| Property | Purpose |
+| --- | --- |
+| `inputs` | Maps a name chosen by the author to a fully qualified model field ID (`sheet.field`). |
+| `description` | Describes the check. Defaults to the rule ID. |
+| `severity` | Sets the severity of any findings. |
+| Other keys | Supply named settings for this callback. |
 
-Declare case sensitivity for a text `enum` in the form model. For a reference check, set it in the catalogue lookup. The generated rules use `ignore_case: false` when the comparison is case-sensitive and omit the property for case-insensitive matching.
+### 2.4 Files loaded together {#validation-process}
 
-For example, the survey station lookup is case-sensitive, so the generated station rule records `ignore_case: false`.
+For a named form, `load_named_validation_plan()` reads the generated file first,
+then the business file if present. Within each stage, the generated rules come
+first and the business files follow in the order supplied.
 
-Catalogue-owned aliases apply during matching, including the selected case policy. Alias targets must correspond to catalogue values. Comparisons preserve submitted values.
+[Download the validation schema (YAML)](https://ultreia-io.github.io/form.validation/schema/validation-1.0.0.yaml){download="validation-1.0.0.yaml"}
 
-For example, the survey observer-code catalogue accepts `OLD-OBSERVER` as an alias for `ALICE`.
+## 3. From rules to a validation plan {#how-the-engine-calls-a-rule}
 
-### 8.2 Name matching {#match-reference-names}
+The engine reads the validation rules, resolves their targets against the form
+model and prepares a plan. The same plan can be used to check multiple workbooks.
 
-Catalogue matching starts with exact matches, then tries aliases, followed by normalized name matching when configured. The case policy also applies to the name fallback. Multiple matching rows remain ambiguous.
+For each workbook, the engine runs the structure checks first. If structure
+passes, it runs the content checks and records the findings and execution status.
 
-For example, the survey contact name lookup finds `Alice Example` when the input is `Example Alice`.
+The engine reference describes cell preparation, callback arguments and how to
+add a model constraint. [Validation engine](validation-engine.html)
 
-## 9 Execution and results {#interpret-the-result}
+## 4. Execution and results {#interpret-the-result}
 
-Use the result to distinguish findings in the submitted data from rules that could not complete.
+The result answers two questions. What did the checks find? Which checks could the engine complete?
 
-### 9.1 Result fields {#result-fields}
+### 4.1 Result fields {#result-fields}
 
 Table: Validation results
 
@@ -328,12 +144,21 @@ Table: Validation results
 | `result$complete`  | Whether all required validation completed.      |
 | `result$valid`     | Whether the submission passed validation.       |
 
-A submission passes when `result$complete` and `isTRUE(result$valid)` are both true.
+When structure prevents content checks from running, those checks appear in `result$execution` with status `skipped`. A submission passes when `result$complete` and `isTRUE(result$valid)` are both true.
 
-### 9.2 Reuse plans and references {#reuse-plans-and-references}
+### 4.2 Table row counts {#table-row-counts}
+
+After the structure stage passes, the engine reports one finding per table. A
+table with data gets an informational finding with its populated row count. An
+empty table gets a warning. A row counts when it contains a value in a declared
+data field. Headers and rows with only missing cells or empty strings are
+excluded.
+
+Set `config = list(report_row_counts = FALSE)` when validating a workbook or
+writing a batch plan to omit these findings. The engine records row counts in
+`result$findings` and includes them in reports. Regenerate any YAML rule file
+that still declares `row_count` before loading it with this version.
+
+### 4.3 Reuse plans and references {#reuse-plans-and-references}
 
 Validation plans and prepared lookups can be reused across submissions with the same model, rules and catalogue data. Missing references make a dependent check incomplete. Malformed reference values can make it fail. These cases affect execution when the check has an eligible value to look up.
-
-## 10 What’s next? {#read-next}
-
-Follow [Authoring validation rules](https://ultreia-io.github.io/form.validation/articles/rules-authoring.html) to generate the rules and register a custom callback. See the [function reference](https://ultreia-io.github.io/form.validation/reference/index.html) for the R API.

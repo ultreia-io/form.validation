@@ -4,16 +4,32 @@
 \alias{rule_content_primary_key_unique}
 \title{Check primary-key uniqueness}
 \usage{
-rule_content_primary_key_unique(inputs, context, parameters)
+rule_content_primary_key_unique(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the table and \code{key_fields} gives its ordered
-field definitions. \code{kind} identifies the primary-key check.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{The worksheet data, field definitions and options prepare the
-key values. \code{cache} stores the parent lookup for later relationship checks.}
+\ifelse{latex}{\preformatted{inputs
++-- target
+|   `-- sheet   Worksheet name from the YAML rule ID
++-- key_fields   Primary-key fields in declaration order
+|   `-- [[i]]   One field definition
+|       `-- id   Full field ID (sheet.field)
+`-- kind         Control name (primary_key_unique)}}{\preformatted{inputs
+├── target
+│   └── sheet   Worksheet name from the YAML rule ID
+├── key_fields   Primary-key fields in declaration order
+│   └── [[i]]   One field definition
+│       └── id   Full field ID (sheet.field)
+└── kind         Control name (primary_key_unique)}}}
 
-\item{parameters}{\code{value} lists the primary-key field names in key order.}
+\item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data and key fields. The primary
+keys stored in \code{cache} are also used by child sheets.}
+
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
+   \code{fields} \tab Yes \tab — \tab Primary-key field names in key order. \cr
+}}
 }
 \value{
 A finding for every row with a duplicate complete, correctly typed
@@ -22,10 +38,12 @@ key.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/primary_key_unique} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/primary_key_unique: [<field_name>, ...]}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry checks that each complete station and observation ID pair occurs
+only once in \code{Observations}.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

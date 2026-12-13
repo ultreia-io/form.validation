@@ -91,12 +91,33 @@ test_that("all structure finishes before content and alone gates its execution",
   expect_identical(calls, 1L)
 })
 
+test_that("generated callbacks receive the target separately from the cells", {
+  received <- new.env()
+  capture <- function(inputs, context, settings) {
+    received[[inputs$id]] <- inputs
+    NULL
+  }
+  local_mocked_bindings(rule_structure_sheet_present = capture,
+    rule_content_mandatory = capture, .package = "form.validation")
+  validate_fixture()
+
+  sheet <- received[["Cover/sheet_present"]]
+  expect_identical(sheet$target, list(sheet = "Cover"))
+  expect_null(sheet$cells)
+  field <- received[["Cover/title/mandatory"]]
+  expect_identical(field$target,
+    list(sheet = "Cover", field = "title", id = "Cover.title", type = "string"))
+  expect_identical(field$cells$original[[1L]], "Example")
+  expect_identical(intersect(names(sheet), c("sheet", "field")), character())
+  expect_identical(intersect(names(field), c("sheet", "field")), character())
+})
+
 test_that("failed or incomplete structural execution never invokes callbacks", {
   calls <- 0L
   callback <- create_validation_rule("business/counter", function(...) { calls <<- calls + 1L; NULL })
   for (problem in c("incomplete", "failed")) {
-    local_mocked_bindings(rule_structure_sheet_present = function(inputs, context, parameters) {
-      if (inputs$sheet == "Cover") {
+    local_mocked_bindings(rule_structure_sheet_present = function(inputs, context, settings) {
+      if (inputs$target$sheet == "Cover") {
         if (problem == "incomplete") signal_validation_incomplete("Structure unavailable")
         stop("Structure failed")
       }

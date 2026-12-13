@@ -1,0 +1,93 @@
+name: Setup R
+description: Prepare R and the dependencies for a check, the site or CRAN submission
+inputs:
+  r-version:
+    description: Version passed to setup-r
+    default: release
+  purpose:
+    description: Setup to perform (check, website or cran)
+    default: check
+  manual:
+    description: Install the Linux PDF manual toolchain
+    default: 'false'
+  coverage:
+    description: Install covr for a job that measures coverage
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up R
+      uses: r-lib/actions/setup-r@v2.14.0
+      with:
+        r-version: ${{ inputs.r-version }}
+        use-public-rspm: true
+
+    - name: Install Linux check tools
+      if: runner.os == 'Linux' && inputs.manual == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends ghostscript qpdf texinfo tidy
+
+    - name: Install HTML Tidy on macOS
+      if: inputs.purpose == 'check' && runner.os == 'macOS'
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      run: |
+        brew install tidy-html5
+        echo "$(brew --prefix tidy-html5)/bin" >> "$GITHUB_PATH"
+
+    - name: Set up Pandoc
+      if: inputs.purpose != 'cran'
+      uses: r-lib/actions/setup-pandoc@v2.14.0
+
+    - name: Set up TinyTeX
+      uses: r-lib/actions/setup-tinytex@v2.14.0
+      if: inputs.manual == 'true'
+
+    - name: Install manual fonts and index generator
+      if: inputs.manual == 'true'
+      shell: bash
+      run: tlmgr install courier makeindex
+
+    # Keep pak in R-devel's user library when sudo drops R_LIB_FOR_PAK.
+    - name: Install pak for R-devel
+      if: inputs.r-version == 'devel'
+      shell: Rscript {0}
+      run: |
+        library_path <- Sys.getenv("R_LIBS_USER")
+        dir.create(library_path, recursive = TRUE, showWarnings = FALSE)
+        install.packages("pak", lib = library_path, repos = sprintf(
+          "https://r-lib.github.io/p/pak/stable/%s/%s/%s",
+          .Platform$pkgType, R.Version()$os, R.Version()$arch))
+        cat("R_LIB_FOR_PAK=", library_path, "\n", sep = "",
+          file = Sys.getenv("GITHUB_ENV"), append = TRUE)
+
+    - name: Install R package dependencies
+      if: inputs.purpose != 'cran'
+      uses: r-lib/actions/setup-r-dependencies@v2.14.0
+      with:
+        pak-version: ${{ inputs.r-version == 'devel' && 'none' || 'stable' }}
+        extra-packages: |
+          ${{ inputs.purpose == 'website' && 'any::pkgdown' || 'any::rcmdcheck' }}
+          ${{ inputs.coverage == 'true' && 'any::covr' || '' }}
+          ${{ inputs.coverage == 'true' && 'any::xml2' || '' }}
+        needs: ${{ inputs.purpose }}
+
+    - name: Install libcurl development files
+      if: inputs.purpose == 'cran'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev pkg-config
+
+    - name: Install CRAN submission tools
+      if: inputs.purpose == 'cran'
+      shell: Rscript {0}
+      run: |
+        install.packages(c("xfun", "curl"), repos = "https://cloud.r-project.org")
+        library(xfun)
+        library(curl)

@@ -4,26 +4,50 @@
 \alias{rule_content_unique}
 \title{Check uniqueness across the field's rows}
 \usage{
-rule_content_unique(inputs, context, parameters)
+rule_content_unique(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{field} identifies the field. \code{cells} supplies eligible
-comparison values and physical coordinates.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{Unused.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
+`-- sheet   Worksheet name}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+└── sheet   Worksheet name}}
 
-\item{parameters}{Unused. This rule takes no value.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- eligible   Positions of supplied, correctly typed cells in original
++-- values     Comparison values in eligible-cell order
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── eligible   Positions of supplied, correctly typed cells in original
+├── values     Comparison values in eligible-cell order
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
+
+\item{settings}{This rule takes no settings.}
 }
 \value{
 Findings at eligible cells that repeat an earlier value.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/unique} in the \code{content} stage.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/unique: \{\}}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry checks that supplied serial numbers are distinct across
+equipment rows.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

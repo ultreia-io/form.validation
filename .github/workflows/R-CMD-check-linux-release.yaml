@@ -1,0 +1,66 @@
+name: R-CMD-check (Linux R-release)
+
+on:
+  push:
+    branches:
+      - develop
+      - 'feature/**'
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      artifact-id:
+        description: ID of the checked source archive
+        value: ${{ jobs.check.outputs.artifact-id }}
+      artifact-run-id:
+        description: Run that published the checked archive
+        value: ${{ jobs.check.outputs.artifact-run-id }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: R-CMD-check (Linux R-release)
+    # Release - Start already checked this internal release candidate.
+    if: >-
+      github.event_name != 'pull_request' ||
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+        github.base_ref == 'main' && startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.archive.outputs.artifact-id }}
+      artifact-run-id: ${{ github.run_id }}
+    env:
+      GITHUB_PAT: ${{ github.token }}
+      DEVELOP_COVERAGE: >-
+        ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+            github.ref == 'refs/heads/develop' }}
+
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/setup-r
+        with:
+          r-version: release
+          manual: 'true'
+          coverage: ${{ env.DEVELOP_COVERAGE }}
+
+      - name: Check source package
+        uses: ./.github/actions/check-r-source
+        with:
+          args: --as-cran
+
+      - name: Publish results
+        id: archive
+        uses: ./.github/actions/publish-check-results
+        with:
+          coverage: ${{ env.DEVELOP_COVERAGE }}
+          commit: ${{ steps.checkout.outputs.commit }}
+          codecov-token: ${{ secrets.CODECOV_TOKEN }}

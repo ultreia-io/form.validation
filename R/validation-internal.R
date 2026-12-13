@@ -4,17 +4,39 @@
 
 #' Normalize explicit execution options
 #' @param config Named list of supported options.
-#' @return A list with the blank-string policy and a custom options list.
+#' @return A list with defaults for all supported execution options.
 #' @keywords internal
 normalize_validation_options <- function(config) {
   form.model::require_unique_named_list(config, "config")
-  result <- list(blank_strings = FALSE, custom = list())
+  result <- list(blank_strings = FALSE, report_row_counts = TRUE, custom = list())
   if (length(setdiff(names(config), names(result)))) stop("Unsupported configuration keys", call. = FALSE)
   for (key in names(config)) result[key] <- config[key]
   if (!is.logical(result$blank_strings) || length(result$blank_strings) != 1L || is.na(result$blank_strings))
     stop("blank_strings must be TRUE or FALSE", call. = FALSE)
+  if (!is.logical(result$report_row_counts) || length(result$report_row_counts) != 1L || is.na(result$report_row_counts))
+    stop("report_row_counts must be TRUE or FALSE", call. = FALSE)
   form.model::require_unique_named_list(result$custom, "config$custom")
   result
+}
+
+# Add one observation per supplied table, using its declared data rows and fields.
+table_row_count_findings <- function(context, source) {
+  tables <- Filter(function(sheet) sheet$layout$kind == "table", context$sheets)
+  lapply(intersect(names(tables), names(context$data)), function(sheet) {
+    fields <- Filter(function(field) field$sheet == sheet, context$fields)
+    cells <- lapply(fields, get_filled_field_cells, context = context)
+    occupied <- lapply(cells, function(column) {
+      empty <- vapply(column$original, identical, logical(1), y = "")
+      column$filled & !empty
+    })
+    count <- sum(Reduce(`|`, occupied))
+    finding <- create_validation_finding(
+      if (count > 0L) "Number of populated data rows in the table." else "The table contains no populated data rows.",
+      sheet = sheet, value = count)
+    cbind(data.frame(rule_id = paste(sheet, "row_count", sep = "/"),
+      severity = if (count > 0L) "info" else "warning", source = source,
+      stringsAsFactors = FALSE), finding)
+  })
 }
 
 # Generated callbacks ------------------------------------------------------
@@ -23,17 +45,48 @@ validation_callback_name <- function(stage, control) {
   paste("rule", stage, control, sep = "_")
 }
 
+resolve_generated_callback <- function(stage, control) {
+  name <- validation_callback_name(stage, control)
+  get(name, envir = environment(validation_callback_name), mode = "function", inherits = FALSE)
+}
+
+# Translate the saved YAML value to the argument names used by the R callback.
+generated_rule_settings <- function(rule) {
+  value <- rule$value
+  settings <- switch(rule$kind,
+    sequence =, parent_key =, reference = value,
+    sheet_position = list(position = value),
+    sheet_column_count = list(column_count = value),
+    sheet_minimum_row_count = list(minimum_row_count = value),
+    sheet_minimum_column_count = list(minimum_column_count = value),
+    primary_key_unique =, unique_key =, at_least_one = list(fields = value),
+    required_field =, minimum_field =, maximum_field = list(companion_field = value),
+    enum = list(allowed_values = value),
+    minimum = list(minimum = value),
+    maximum = list(maximum = value),
+    pattern = list(pattern = value),
+    list()
+  )
+  settings$ignore_case <- rule$ignore_case
+  settings$exclusive <- rule$exclusive
+  settings
+}
+
 run_generated_rule <- function(rule, context) {
-  name <- validation_callback_name(rule$stage, rule$kind)
-  callback <- get(name, envir = environment(validation_callback_name), inherits = FALSE)
-  parameters <- list(value = rule$value, ignore_case = rule$ignore_case)
-  inputs <- rule[setdiff(names(rule), names(parameters))]
+  settings <- generated_rule_settings(rule)
+  inputs <- rule[setdiff(names(rule), c("check", "sheet", "field", "value", "ignore_case", "exclusive"))]
   if (!is.null(rule$field)) {
-    inputs$field <- context$fields[[rule$field]]
+    field <- context$fields[[rule$field]]
+    inputs$target <- list(sheet = field$sheet,
+                          field = field$name,
+                          id = field$id,
+                          type = field$type)
     inputs$cells <- if (rule$kind %in% c(names(validation_type_checks), "mandatory", "required_field"))
-      get_filled_field_cells(inputs$field, context) else get_prepared_field_cells(inputs$field, context)
+      get_filled_field_cells(field, context) else get_prepared_field_cells(field, context)
+  } else {
+    inputs$target <- list(sheet = rule$sheet)
   }
-  callback(inputs, context, parameters)
+  rule$check(inputs, context, settings)
 }
 
 get_filled_field_cells <- function(field, context) {

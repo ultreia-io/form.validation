@@ -32,10 +32,15 @@ checked reference keys across submissions.}
 
 \item{source}{One diagnostic label identifying the input file or submission.}
 
-\item{config}{Named list with optional \code{blank_strings} (default \code{FALSE}),
-and \code{custom} (default empty list).
-\code{blank_strings = TRUE} treats \code{""} as absent; whitespace is never trimmed.
-\code{custom} carries options for callbacks. Unknown configuration keys are errors.}
+\item{config}{Named list of validation options.
+\code{blank_strings} defaults to \code{FALSE}. Set it to \code{TRUE} to treat \code{""} as absent
+in rules. Whitespace is preserved.
+\code{report_row_counts} defaults to \code{TRUE}. After structure passes, report an
+informational finding for each populated table and a warning for each empty
+table. The count uses declared data fields and excludes blank rows. Set it
+to \code{FALSE} to omit these findings.
+\code{custom} carries options for callbacks and defaults to an empty list.
+Unknown configuration keys are errors.}
 
 \item{prepare_data}{Optional function taking \code{data} and returning prepared grids.
 Called once after structure passes, before any content check. It must preserve

@@ -58,7 +58,7 @@ Return `NULL` when the check passes. Use `signal_validation_incomplete()` when r
 
 ### Reuse prepared field values
 
-The rule ID `Observations/total_count` in the `content` stage selects `rule_content_total_count()`. The callback receives the prepared field in `inputs$count` and the threshold in `parameters$maximum`. Use `context$field_values("Sheet.field")` to read a field by ID.
+The rule ID `Observations/total_count` in the `content` stage selects `rule_content_total_count()`. The callback receives the prepared field in `inputs$count` and the threshold in `settings$maximum`. Use `context$field_values("Sheet.field")` to read a field by ID.
 
 It includes cell coordinates, presence and type masks, and these values:
 

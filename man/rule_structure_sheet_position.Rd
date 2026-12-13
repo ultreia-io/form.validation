@@ -4,16 +4,22 @@
 \alias{rule_structure_sheet_position}
 \title{Check the relative order of the worksheet}
 \usage{
-rule_structure_sheet_position(inputs, context, parameters)
+rule_structure_sheet_position(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{sheet} names the worksheet.}
+\item{inputs}{The rule reads these inputs.
 
-\item{context}{\code{actual_order} and \code{expected_order} give the actual and
-expected order of the supplied declared sheets.}
+\ifelse{latex}{\preformatted{inputs$target
+`-- sheet   Worksheet name from the YAML rule ID}}{\preformatted{inputs$target
+└── sheet   Worksheet name from the YAML rule ID}}}
 
-\item{parameters}{The declaration supplies its one-based rank in \code{value}. The
-executor uses the ranks to prepare the expected order.}
+\item{context}{\code{actual_order} and \code{expected_order} list the submitted and expected
+order of the declared worksheets present in the workbook.}
+
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
+   \code{position} \tab Yes \tab — \tab Expected worksheet position, starting at 1. \cr
+}}
 }
 \value{
 A finding with the actual and expected relative positions, or \code{NULL}.
@@ -21,19 +27,19 @@ A finding with the actual and expected relative positions, or \code{NULL}.
 \description{
 \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Structure</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Structure} \code{Scope: Sheet}}
 
-Generated rule ID \verb{<sheet_name>/sheet_position} in the \code{structure} stage.
-The first segment is the name of the worksheet being checked.
+\strong{Rule format:} \verb{<sheet_name>/sheet_position: <required_position>}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry places \code{Observations} second in the expected worksheet order.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   structure:
     Observations/sheet_position: 2
 }\if{html}{\out{</div>}}
 
-When all declared sheets are present, Observations comes second. The check
-compares the order of declared sheets that are present.
+With Metadata first and Observations second in the model, placing
+Observations before Metadata produces a finding.
 }
 
 \keyword{internal}

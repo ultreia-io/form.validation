@@ -36,15 +36,10 @@ Rscript tools/check.R
 
 This generates documentation, runs tests, builds and checks the archive with `--as-cran`, then builds the website.
 
-Local and CI checks share the CRAN mirror settings in `tools/check.Renviron`. All CRAN checks remain enabled.
+Local and CI checks share the CRAN mirror settings in `tools/check.Renviron`. CI fails on errors, warnings, or an incomplete check.
 
-**Build** checks development pushes on Linux with R release and uploads coverage to Codecov.
-
-Run **Actions → Check All Platforms** to check Linux with R release and R-devel, macOS, and Windows.
-
-Routine and release checks fail on warnings and errors.
-
-The README coverage badges link to the Codecov report.
+See [CI workflows](https://github.com/ultreia-io/form.validation/blob/develop/.github/CI.md) for the triggers, artifacts and diagram of each of the eight workflows.
+The README links to the coverage reports for `develop` and `main`.
 
 Archives and check output stay in `build/`.
 
@@ -73,21 +68,18 @@ The script prepares example downloads and the licence in `pkgdown/assets/`. The 
 
 2. **Start the release on GitHub:**
 
-   1. Open **Actions → Start Release**.
+   1. Open **Actions → Release - Start**.
    2. Click **Run workflow**, select `develop`, then click **Run workflow** to confirm.
-   3. The workflow runs the four platform checks and saves the checked Linux archive and coverage report.
-   4. After all checks pass, it opens the release PR at the checked commit.
+   3. Wait for Release - Start to confirm the checks, record the `checked-package` artifact ID and open the release PR.
 
 3. **Merge the release PR:**
 
-   1. Review the release PR and its **Start Release** run, then merge it.
-   2. **Publish Release** verifies that the merged files match the checked candidate.
+   1. Review the release PR and click **Merge pull request**, then **Confirm merge**.
+   2. Merging automatically starts the **Release - Finish** workflow.
 
-**Publish Release** publishes the checked archive and checksum to GitHub, uploads the saved coverage for `main`, and deploys the documentation.
-
-To enable CRAN submission of the same archive, set `SUBMIT_TO_CRAN` to `true` under **Settings > Secrets and variables > Actions > Variables**.
-
-If the merge would change the checked files, update `develop` and rerun **Start Release**.
+**Release - Finish** verifies that the merged files match the checked commit. It publishes the checked
+R package (`.tar.gz`) and its checksum file (`.tar.gz.sha256`) on GitHub and deploys the documentation.
+Set the repository Actions variable `SUBMIT_TO_CRAN` to `true` to submit the same package to CRAN.
 
 ## Manual CRAN submission
 
@@ -112,6 +104,6 @@ devtools::check(args = "--as-cran", manual = TRUE, remote = TRUE, error_on = "wa
 devtools::submit_cran()
 ```
 
-This manual route rebuilds from the release tag. CI submits the existing GitHub archive unchanged.
+This manual route rebuilds from the release tag. CI submits the package published on GitHub.
 
 Confirm CRAN's email, then wait for its checks and response.

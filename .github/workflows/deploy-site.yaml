@@ -1,0 +1,115 @@
+name: Deploy Site
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Released commit to document
+        required: true
+        type: string
+      artifact-id:
+        description: ID of the published release archive artifact
+        required: true
+        type: string
+      artifact-run-id:
+        description: Run that saved the published release archive
+        required: true
+        type: string
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  # An ignored manual run must not cancel an active deployment.
+  group: ${{ (github.ref == 'refs/heads/develop' || inputs.artifact-id != '') && 'github-pages' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Source archive
+    if: inputs.artifact-id == '' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    concurrency:
+      group: checked-package-${{ github.sha }}
+      queue: max
+    outputs:
+      commit: ${{ github.sha }}
+      artifact-id: ${{ steps.archive.outputs.artifact-id }}
+      artifact-run-id: ${{ steps.archive.outputs.artifact-run-id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: tools/ensure-check.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Find or start Linux R-release
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: bash tools/ensure-check.sh linux-release "$COMMIT"
+
+  build:
+    needs: source
+    if: ${{ !cancelled() && (inputs.artifact-id != '' || needs.source.result == 'success') }}
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Download the checked archive
+        uses: ./.github/actions/prepare-r-source
+        with:
+          artifact-id: ${{ inputs.artifact-id || needs.source.outputs.artifact-id || 'missing-source-artifact' }}
+          artifact-run-id: ${{ inputs.artifact-run-id || needs.source.outputs.artifact-run-id || 'missing-source-run' }}
+
+      - name: Setup
+        uses: ./.github/actions/setup-r
+        with:
+          purpose: website
+
+      - name: Build site
+        shell: bash
+        run: |
+          R CMD INSTALL build/*.tar.gz
+          Rscript -e 'options(pkgdown.install = FALSE)' \
+            -e 'source("tools/build-site.R")'
+          touch docs/.nojekyll
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6.0.0
+
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

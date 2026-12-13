@@ -28,7 +28,10 @@ build_validation_result_tables <- function(result) {
       row = NA_integer_, column = NA_integer_, value = "", expected = "",
       message = problems$message, stringsAsFactors = FALSE))
   }
-  details$stage <- report_stage_labels(execution$stage[match(details$rule_id, execution$rule_id)])
+  stage <- execution$stage[match(details$rule_id, execution$rule_id)]
+  row_counts <- is.na(stage) & details$rule_id == paste(details$sheet, "row_count", sep = "/")
+  stage[row_counts] <- "content"
+  details$stage <- report_stage_labels(stage)
   details$sheet_order <- rep(NA_integer_, nrow(details))
   details$layout <- rep(NA_character_, nrow(details))
   details$field_label <- rep(NA_character_, nrow(details))

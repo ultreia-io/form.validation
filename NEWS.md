@@ -1,3 +1,16 @@
+# form.validation 0.12.0
+
+* [dependencies] Require form.model 0.14.0.
+* [feature] Rename the callback argument `parameters` to `settings`.
+* [feature] Resolve generated callbacks and check rule settings at plan load.
+* [feature] Allow business rules to define a settings checker.
+* [feature] Reuse the built-in `pattern` in business rules.
+* [feature] Support `minimum_field` and exclusive bounds.
+* [feature] Use model severities for patterns, enumerations, bounds and sequences.
+* [feature] Move table row counts out of generated rules. Set `report_row_counts = FALSE` to omit them.
+* [docs] Add the validation engine guide and the built-in rule reference.
+* [ci] Reuse the checked package across platforms, site builds and releases.
+
 # form.validation 0.11.0
 
 * [dependencies] Require form.model 0.12.0 or later.

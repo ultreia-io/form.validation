@@ -5,34 +5,56 @@
 \title{Check that each supplied value is an ISO UTC timestamp or a finite R
 \code{POSIXct} timestamp.}
 \usage{
-rule_content_type_datetime(inputs, context, parameters)
+rule_content_type_datetime(inputs, context, settings)
 }
 \arguments{
-\item{inputs}{\code{field} identifies the field. \code{cells} supplies the original
-values, their physical coordinates and the mask of filled cells.}
+\item{inputs}{\enumerate{
+\item \code{inputs$target} identifies the field declared in the form model.
 
-\item{context}{Unused.}
+\ifelse{latex}{\preformatted{inputs$target
++-- id      Full field ID (sheet.field)
+`-- sheet   Worksheet name}}{\preformatted{inputs$target
+├── id      Full field ID (sheet.field)
+└── sheet   Worksheet name}}
 
-\item{parameters}{Unused. This rule takes no value.}
+\item \code{inputs$cells} contains the values read from the submitted
+worksheet for that field and their row and column positions.
+
+\ifelse{latex}{\preformatted{inputs$cells
++-- original   Submitted values in worksheet order
++-- filled     TRUE for each supplied value
++-- rows       One-based worksheet row numbers
+`-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+├── original   Submitted values in worksheet order
+├── filled     TRUE for each supplied value
+├── rows       One-based worksheet row numbers
+└── column     One-based worksheet column number}}
+}}
+
+\item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
+
+\item{settings}{This rule takes no settings.}
 }
 \value{
 Findings for supplied values that fail the type check.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
-Generated rule ID \verb{<sheet_name>/<field_name>/type_datetime}.
+\strong{Rule format:} \verb{<sheet_name>/<field_name>/type_datetime: \{\}}
 }
-\section{Example}{
+\section{In the validation YAML}{
 
+This entry checks that supplied observation times are ISO UTC timestamps or
+finite R \code{POSIXct} values.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:
     Observations/observed_at/type_datetime: \{\}
 }\if{html}{\out{</div>}}
 
-\code{"2026-10-02T12:00:00Z"} passes. The timestamp without the trailing \code{Z}
-produces a type finding.
+\code{"2026-10-02T12:00:00Z"} passes, while \code{"2026-10-02T12:00:00"} produces a type
+finding.
 }
 
 \keyword{internal}

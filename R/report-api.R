@@ -224,6 +224,7 @@ preview_validation_report <- function(path, browser = interactive()) {
   if (!is.logical(browser) || length(browser) != 1L || is.na(browser))
     stop("browser must be TRUE or FALSE", call. = FALSE)
   path <- path.expand(path)
+  if (dir.exists(path)) path <- file.path(path, "index.html")
   if (!grepl("[.]html?$", path, ignore.case = TRUE) || !file.exists(path) || dir.exists(path))
     stop("Expected an existing HTML report: ", path, call. = FALSE)
   if (!requireNamespace("servr", quietly = TRUE))

@@ -36,7 +36,7 @@ rules_model_identity <- function(model) {
 bound_controls <- c("minimum", "maximum", "minimum_field", "maximum_field")
 
 generated_rule_requires_value <- function(control) {
-  !control %in% c("sheet_present", "row_count", "mandatory", "unique", names(validation_type_checks))
+  !control %in% c("sheet_present", "mandatory", "unique", names(validation_type_checks))
 }
 
 #' Describe generated rules for serialization
@@ -149,7 +149,7 @@ bind_generated_rules <- function(documents, model) {
       }
       if (kind == "enum" && identical(entry$ignore_case, FALSE)) rule$ignore_case <- FALSE
     } else if (parsed$scope == "sheet" && target %in% sheets &&
-        kind %in% c("row_count", "primary_key_unique",
+        kind %in% c("primary_key_unique",
           "parent_key", "unique_key", "at_least_one")) {
       rule <- create_generated_rule_descriptor(id, kind, severity, sheet = target)
       entry <- check_generated_rule(entry, rule, context)
@@ -164,14 +164,15 @@ bind_generated_rules <- function(documents, model) {
     class = "validation_plan")
 }
 
-#' Bind custom rules to callbacks
+#' Bind business rules to callbacks
 #' @param documents Parsed rulesets.
 #' @param sheets,fields Named sheet and field definitions from the model.
 #' @param checks Named callback functions.
-#' @return Custom rules in document order.
+#' @return Business rules in document order.
 #' @keywords internal
-bind_custom_rules <- function(documents, sheets, fields, checks) {
+bind_business_rules <- function(documents, sheets, fields, checks) {
   rules <- list()
+  context <- list(sheets = sheets, fields = fields)
   for (document in documents) for (stage in names(document$stages)) {
     entries <- document$stages[[stage]]
     check_custom_rules(entries, stage)
@@ -189,9 +190,21 @@ bind_custom_rules <- function(documents, sheets, fields, checks) {
       }
       name <- validation_callback_name(stage, target$control)
       check <- checks[[name]]
+      severity <- if (is.null(rule$severity)) "error" else rule$severity
+      description <- if (is.null(rule$description)) id else rule$description
+      if (is.null(check) && stage == "content" && target$control == "pattern") {
+        if (is.null(field))
+          stop(id, ": pattern requires a field target", call. = FALSE)
+        descriptor <- create_generated_rule_descriptor(id, "pattern", severity, sheet, field$id)
+        descriptor$description <- description
+        entry <- rule[setdiff(names(rule), "description")]
+        descriptor$value <- check_generated_rule(entry, descriptor, context)$value
+        rules[[length(rules) + 1L]] <- descriptor
+        next
+      }
       if (is.null(check)) stop("Missing custom check: ", name, " (", id, ")", call. = FALSE)
       arguments <- names(formals(check))
-      missing_arguments <- setdiff(c("inputs", "context", "parameters"), arguments)
+      missing_arguments <- setdiff(c("inputs", "context", "settings"), arguments)
       signature_issues <- c(
         if ("..." %in% arguments) "'...' is not allowed.",
         if (length(missing_arguments)) paste0("Missing arguments: ", paste(missing_arguments, collapse = ", "))
@@ -200,21 +213,27 @@ bind_custom_rules <- function(documents, sheets, fields, checks) {
         stop("Invalid callback signature: ", name, " (", id, "). ",
           paste(signature_issues, collapse = " "), call. = FALSE)
       }
-      severity <- if (is.null(rule$severity)) "error" else rule$severity
-      description <- if (is.null(rule$description)) id else rule$description
       inputs <- if (is.null(rule$inputs)) list() else rule$inputs
       form.model::require_unique_named_list(inputs, paste(id, "inputs"))
       for (input in inputs) {
         form.model::require_nonempty_string(input, "input field ID")
         if (!input %in% names(fields)) stop("Unknown business-rule input field: ", input, " (", id, ")", call. = FALSE)
       }
-      parameters <- rule[setdiff(names(rule), c("severity", "description", "inputs"))]
-      parameters$sheet <- sheet
-      parameters$field <- field$id
+      settings <- rule[setdiff(names(rule), c("severity", "description", "inputs"))]
+      settings$sheet <- sheet
+      settings$field <- field$id
       descriptor <- create_validation_rule(
-        id, check, severity, description, parameters, stage = stage, inputs = inputs)
+        id, check, severity, description, parameters = settings, stage = stage, inputs = inputs)
       descriptor$sheet <- sheet
       descriptor$field <- field$id
+      checker_name <- paste0("check_", name)
+      checker <- checks[[checker_name]]
+      if (!is.null(checker)) {
+        tryCatch(checker(rule, descriptor, context), error = function(error) {
+          stop("Invalid settings for ", id, " (", checker_name, "): ",
+            conditionMessage(error), call. = FALSE)
+        })
+      }
       rules[[length(rules) + 1L]] <- descriptor
     }
   }

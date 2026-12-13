@@ -73,8 +73,6 @@ prepare_validation_report_data <- function(result, model, reference_provenance =
     tables$details$field_label[selected[known]] <- unname(labels[matched[known]])
   }
   findings <- tables$details[tables$details$kind == "validation", , drop = FALSE]
-  findings$stage <- result$execution$stage[match(findings$rule_id, result$execution$rule_id)]
-  findings$stage <- report_stage_labels(findings$stage)
   names_in_result <- unique(findings$sheet[!is.na(findings$sheet)])
   order <- c(names(sheets), setdiff(names_in_result, names(sheets)))
   if (anyNA(findings$sheet)) order <- c(order, NA_character_)

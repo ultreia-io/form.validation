@@ -1,47 +1,36 @@
-#' Report the number of data rows
-#'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
-#'
-#' Generated rule ID `<sheet_name>/row_count` in the `content` stage.
-#'
-#' @param inputs `sheet` names the table worksheet.
-#' @param context `data` supplies its worksheet grid. `sheets` supplies the
-#'   layout and its first data row.
-#' @param parameters Unused.
-#' @return An informational finding with the row count after the preamble.
-#' @section Example:
-#' ```yaml
-#' stages:
-#'   content:
-#'     Observations/row_count:
-#'       severity: info
-#' ```
-#'
-#' If the first data row is 6 and the grid ends at row 8, the rule records three
-#' data rows as an informational finding.
-#' @keywords internal
-rule_content_row_count <- function(inputs, context, parameters) {
-  grid <- context$data[[inputs$target$sheet]]
-  layout <- context$sheets[[inputs$target$sheet]]$layout
-  count <- max(0L, nrow(grid) - layout$start_row + 1L)
-  create_validation_finding("Number of data rows in the table.", sheet = inputs$target$sheet,
-    value = count)
-}
-
 #' Check primary-key uniqueness
 #'
 #' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 #'
-#' Generated rule ID `<sheet_name>/primary_key_unique` in the `content` stage.
+#' **Rule format:** `<sheet_name>/primary_key_unique: [<field_name>, ...]`
 #'
-#' @param inputs `sheet` names the table and `key_fields` gives its ordered
-#'   field definitions. `kind` identifies the primary-key check.
-#' @param context The worksheet data, field definitions and options prepare the
-#'   key values. `cache` stores the parent lookup for later relationship checks.
-#' @param parameters `value` lists the primary-key field names in key order.
+#' @param inputs The rule reads these inputs.
+#'
+#' \ifelse{latex}{\preformatted{inputs
+#' +-- target
+#' |   `-- sheet   Worksheet name from the YAML rule ID
+#' +-- key_fields   Primary-key fields in declaration order
+#' |   `-- [[i]]   One field definition
+#' |       `-- id   Full field ID (sheet.field)
+#' `-- kind         Control name (primary_key_unique)}}{\preformatted{inputs
+#' ├── target
+#' │   └── sheet   Worksheet name from the YAML rule ID
+#' ├── key_fields   Primary-key fields in declaration order
+#' │   └── [[i]]   One field definition
+#' │       └── id   Full field ID (sheet.field)
+#' └── kind         Control name (primary_key_unique)}}
+#' @param context [validate_data()] supplies the worksheet data and key fields. The primary
+#'   keys stored in `cache` are also used by child sheets.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `fields` | Yes | — | Primary-key field names in key order. |
 #' @return A finding for every row with a duplicate complete, correctly typed
 #'   key.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that each complete station and observation ID pair occurs
+#' only once in `Observations`.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -51,8 +40,8 @@ rule_content_row_count <- function(inputs, context, parameters) {
 #' If two rows share station `"001"` and observation ID `"OBS-001"`, the rule
 #' reports both rows.
 #' @keywords internal
-rule_content_primary_key_unique <- function(inputs, context, parameters) {
-  run_primary_key(c(inputs, parameters), context)
+rule_content_primary_key_unique <- function(inputs, context, settings) {
+  run_primary_key(c(inputs, settings), context)
 }
 
 check_key_fields <- function(entry, rule, context) {
@@ -64,31 +53,50 @@ check_key_fields <- function(entry, rule, context) {
 
 check_rule_content_primary_key_unique <- check_key_fields
 
-#' Check unique-key uniqueness
+#' Check for duplicate unique keys
 #'
 #' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 #'
-#' Generated rule ID `<sheet_name>/unique_key` in the `content` stage.
+#' **Rule format:** `<sheet_name>/unique_key: [<field_name>, ...]`
 #'
-#' @param inputs `sheet` names the table and `key_fields` gives its ordered
-#'   field definitions. `kind` identifies the unique-key check.
-#' @param context The worksheet data, field definitions and options prepare the
-#'   key values. `cache` stores the prepared keys.
-#' @param parameters `value` lists the unique-key field names in key order.
+#' @param inputs The rule reads these inputs.
+#'
+#' \ifelse{latex}{\preformatted{inputs
+#' +-- target
+#' |   `-- sheet   Worksheet name from the YAML rule ID
+#' +-- key_fields   Unique-key fields in declaration order
+#' |   `-- [[i]]   One field definition
+#' |       `-- id   Full field ID (sheet.field)
+#' `-- kind         Control name (unique_key)}}{\preformatted{inputs
+#' ├── target
+#' │   └── sheet   Worksheet name from the YAML rule ID
+#' ├── key_fields   Unique-key fields in declaration order
+#' │   └── [[i]]   One field definition
+#' │       └── id   Full field ID (sheet.field)
+#' └── kind         Control name (unique_key)}}
+#' @param context [validate_data()] supplies the worksheet data, field definitions and
+#'   `cache` used to compare keys.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `fields` | Yes | — | Unique-key field names in key order. |
 #' @return A finding for every row with a duplicate complete, correctly typed
 #'   key.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that each complete station, observation ID and category
+#' combination occurs only once in `Notes`.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Notes/unique_key: ["station", "observation_id", "category"]
 #' ```
 #'
-#' Two rows with the same station, observation ID and category produce two
-#' findings. Rows with a missing category do not participate in this comparison.
+#' Two rows with the same station, observation ID and category each produce a finding
+#' when all three fields are filled.
 #' @keywords internal
-rule_content_unique_key <- function(inputs, context, parameters) {
-  run_primary_key(c(inputs, parameters), context)
+rule_content_unique_key <- function(inputs, context, settings) {
+  run_primary_key(c(inputs, settings), context)
 }
 
 check_rule_content_unique_key <- check_key_fields
@@ -97,17 +105,34 @@ check_rule_content_unique_key <- check_key_fields
 #'
 #' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 #'
-#' Generated rule ID `<sheet_name>/parent_key` in the `content` stage.
+#' **Rule format:** `<sheet_name>/parent_key: {value: {sheet: <parent_sheet_name>, fields: [<child_field_name>, ...]}}`
 #'
-#' @param inputs `sheet` names the child table and `key_fields` gives its
-#'   ordered key field definitions.
-#' @param context The worksheet data, field definitions and options prepare the
-#'   child keys. `cache` holds the lookup from the parent primary-key check.
-#' @param parameters `value$sheet` names the parent sheet and `value$fields`
-#'   lists the child field names in key order.
+#' @param inputs The rule reads these inputs.
+#'
+#' \ifelse{latex}{\preformatted{inputs
+#' +-- target
+#' |   `-- sheet   Worksheet name from the YAML rule ID
+#' `-- key_fields   Child key fields in declaration order
+#'     `-- [[i]]   One field definition
+#'         `-- id   Full field ID (sheet.field)}}{\preformatted{inputs
+#' ├── target
+#' │   └── sheet   Worksheet name from the YAML rule ID
+#' └── key_fields   Child key fields in declaration order
+#'     └── [[i]]   One field definition
+#'         └── id   Full field ID (sheet.field)}}
+#' @param context [validate_data()] supplies the child worksheet data and the parent keys.
+#'   For a direct call, run the parent primary-key check first with the same `cache`.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `sheet` | Yes | — | Parent worksheet name. |
+#' | `fields` | Yes | — | Child field names, in the order of the corresponding parent key fields. |
 #' @return Findings for complete, correctly typed child keys absent from the
 #'   parent.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that each complete station and observation ID pair in
+#' `Samples` matches an observation.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -120,8 +145,8 @@ check_rule_content_unique_key <- check_key_fields
 #' A sample with a complete station and observation ID receives a finding if
 #' that pair is absent from the Observations primary key.
 #' @keywords internal
-rule_content_parent_key <- function(inputs, context, parameters) {
-  run_parent_key(c(inputs, parameters), context)
+rule_content_parent_key <- function(inputs, context, settings) {
+  run_parent_key(c(inputs, settings), context)
 }
 
 check_rule_content_parent_key <- function(entry, rule, context) {
@@ -141,15 +166,32 @@ check_rule_content_parent_key <- function(entry, rule, context) {
 #'
 #' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet</span>}}{\code{Stage: Content} \code{Scope: Sheet}}
 #'
-#' Generated rule ID `<sheet_name>/at_least_one` in the `content` stage.
+#' **Rule format:** `<sheet_name>/at_least_one: [<field_name>, ...]`
 #'
-#' @param inputs `sheet` names the table and `key_fields` gives the field
-#'   definitions to check.
-#' @param context `fields` identifies all fields used to detect populated rows.
-#'   The worksheet data, options and cache supply their prepared values.
-#' @param parameters `value` lists the selected field names.
+#' @param inputs The rule reads these inputs.
+#'
+#' \ifelse{latex}{\preformatted{inputs
+#' +-- target
+#' |   `-- sheet   Worksheet name from the YAML rule ID
+#' `-- key_fields   Selected fields in declaration order
+#'     `-- [[i]]   One field definition
+#'         `-- id   Full field ID (sheet.field)}}{\preformatted{inputs
+#' ├── target
+#' │   └── sheet   Worksheet name from the YAML rule ID
+#' └── key_fields   Selected fields in declaration order
+#'     └── [[i]]   One field definition
+#'         └── id   Full field ID (sheet.field)}}
+#' @param context [validate_data()] supplies the worksheet data and field definitions.
+#'   A row is populated if any declared field contains a value.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `fields` | Yes | — | Fields to check. At least one must be filled on each populated row. |
 #' @return One finding per populated row where all selected fields are empty.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry warns when a populated row in `Notes` leaves category, count and
+#' confirmation empty.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -158,43 +200,58 @@ check_rule_content_parent_key <- function(entry, rule, context) {
 #'       severity: warning
 #' ```
 #'
-#' A populated note with no category, count or confirmation receives a warning.
-#' A count of zero satisfies the check.
+#' A populated note receives a warning when category, count and confirmation are all
+#' missing, while a count of zero satisfies the rule.
 #' @keywords internal
-rule_content_at_least_one <- function(inputs, context, parameters) {
-  run_at_least_one(c(inputs, parameters), context)
+rule_content_at_least_one <- function(inputs, context, settings) {
+  run_at_least_one(c(inputs, settings), context)
 }
 
 check_rule_content_at_least_one <- check_key_fields
 
 #' Check consecutive numbering within each group
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/sequence` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/sequence: {value: {start: <first_number>, group_by: [<group_field_name>, ...]}}`
 #'
-#' @param inputs `field` describes the integer or text sequence field, including
-#'   its pattern when declared.
-#' @param context `fields` resolves the grouping fields. The worksheet data,
-#'   options and cache supply the prepared group and sequence values.
-#' @param parameters `value$start` is the initial number and `value$group_by`
-#'   lists the grouping fields on the same sheet.
+#' @param inputs \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id        Full field ID (sheet.field)
+#' +-- sheet     Worksheet name
+#' `-- type      Declared field type}}{\preformatted{inputs$target
+#' ├── id        Full field ID (sheet.field)
+#' ├── sheet     Worksheet name
+#' └── type      Declared field type}}
+#' @param context [validate_data()] supplies the worksheet data and the definitions
+#'   of the numbered field and its grouping fields.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `start` | Yes | — | First number in each group. |
+#' | `group_by` | Yes | — | Field names that define each group. |
+#' | `pattern` | No | `NULL` | Check the sequence number only when the value matches this regular expression. |
 #' @return Findings at eligible cells with an unexpected sequence number.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that four-digit item numbers run consecutively from 1
+#' within each batch.
+#'
 #' ```yaml
 #' stages:
 #'   content:
-#'     Samples/sample_no/sequence:
+#'     Items/item/sequence:
 #'       value:
 #'         start: 1
-#'         group_by: [station, observation_id]
+#'         group_by: [batch]
+#'         pattern: '^[0-9]{4}$'
 #' ```
 #'
-#' Within one station and observation, sample numbers 1 and 3 produce a finding
-#' on the second row because it should contain 2.
+#' For `"0001"`, `"X"` and `"0004"` in the same batch, the rule skips `"X"` but counts
+#' its position, so it reports `"0004"` on the third row and expects `3`.
 #' @keywords internal
-rule_content_sequence <- function(inputs, context, parameters) {
-  run_sequence(parameters, inputs$target, context)
+rule_content_sequence <- function(inputs, context, settings) {
+  run_sequence(settings, inputs$target, context)
 }
 
 check_rule_content_sequence <- function(entry, rule, context) {
@@ -232,16 +289,39 @@ field_rule_findings <- function(inputs, bad, message, expected) {
 
 #' Check that required cells contain a value
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/mandatory` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/mandatory: {}`
 #'
-#' @param inputs `field` identifies the field. `cells$filled` marks supplied
-#'   values and `cells` supplies physical coordinates.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings at empty required cells.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry requires a submission identifier in `Metadata`.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -250,7 +330,7 @@ field_rule_findings <- function(inputs, bad, message, expected) {
 #'
 #' An empty submission identifier receives a finding at its Excel cell.
 #' @keywords internal
-rule_content_mandatory <- function(inputs, context, parameters) {
+rule_content_mandatory <- function(inputs, context, settings) {
   cells <- inputs$cells
   bad <- which(!cells$filled)
   problem <- "Mandatory value is empty"
@@ -265,102 +345,196 @@ type_rule_findings <- function(inputs, check, expected, message = paste("Expecte
   field_rule_findings(inputs, bad, message, expected)
 }
 
-#' Check that each supplied value is a text scalar.
+#' Check that each supplied value is text
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_string`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_string: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that the supplied submission identifier is text.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Metadata/submission/type_string: {}
 #' ```
 #'
-#' Text `"001"` passes. The numeric value `1` produces a type finding.
+#' The text `"001"` passes, while the numeric value `1` produces a type finding.
 #' @keywords internal
-rule_content_type_string <- function(inputs, context, parameters) {
+rule_content_type_string <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_string, "string")
 }
 
 #' Check that each supplied value is an email address.
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_email`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_email: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that the supplied contact email has a valid email address
+#' format.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Metadata/contact_email/type_email: {}
 #' ```
 #'
-#' `"alice@example.org"` passes. `"alice"` produces a type finding.
+#' `"alice@example.org"` passes, while `"alice"` produces a type finding.
 #' @keywords internal
-rule_content_type_email <- function(inputs, context, parameters) {
+rule_content_type_email <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_email, "email")
 }
 
 #' Check that each supplied value is a finite number with no fractional part.
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_integer`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_integer: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that each supplied count is a finite number with no
+#' fractional part.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/count/type_integer: {}
 #' ```
 #'
-#' `2` passes. `2.5` produces a type finding.
+#' `2` passes, while `2.5` produces a type finding.
 #' @keywords internal
-rule_content_type_integer <- function(inputs, context, parameters) {
+rule_content_type_integer <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_integer, "integer")
 }
 
 #' Check that each supplied value is a finite number.
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_number`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_number: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that each supplied length is a finite number.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/length/type_number: {}
 #' ```
 #'
-#' `12.5` passes. The text `"12.5"` produces a type finding if supplied directly
-#' to the rule.
+#' The rule accepts the number `12.5` and reports a type finding if it receives the text
+#' `"12.5"`.
 #' @keywords internal
-rule_content_type_number <- function(inputs, context, parameters) {
+rule_content_type_number <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_number, "number")
 }
 
 #' Check that a field value is a latitude
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
 #' Each supplied value must be a finite number from -90 to 90, inclusive.
 #' Coordinates use signed decimal degrees in WGS 84 (EPSG:4326).
@@ -369,29 +543,53 @@ rule_content_type_number <- function(inputs, context, parameters) {
 #' Four decimal places are recommended for reporting. The rule accepts any
 #' decimal precision and checks the numeric value and its range.
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_latitude`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_latitude: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that supplied latitudes are between −90 and 90 signed
+#' decimal degrees.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/latitude/type_latitude: {}
 #' ```
 #'
-#' `-20.5` passes. `91` produces a type finding.
+#' `-20.5` passes, while `91` produces a type finding.
 #' @keywords internal
-rule_content_type_latitude <- function(inputs, context, parameters) {
+rule_content_type_latitude <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_latitude, "latitude",
     "Expected latitude: a finite number between -90 and 90 decimal degrees (inclusive)")
 }
 
 #' Check that a field value is a longitude
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
 #' Each supplied value must be a finite number from -180 to 180, inclusive.
 #' Coordinates use signed decimal degrees in WGS 84 (EPSG:4326).
@@ -400,112 +598,233 @@ rule_content_type_latitude <- function(inputs, context, parameters) {
 #' Four decimal places are recommended for reporting. The rule accepts any
 #' decimal precision and checks the numeric value and its range.
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_longitude`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_longitude: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that supplied longitudes are between −180 and 180 signed
+#' decimal degrees.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/longitude/type_longitude: {}
 #' ```
 #'
-#' `55.5` passes. `181` produces a type finding.
+#' `55.5` passes, while `181` produces a type finding.
 #' @keywords internal
-rule_content_type_longitude <- function(inputs, context, parameters) {
+rule_content_type_longitude <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_longitude, "longitude",
     "Expected longitude: a finite number between -180 and 180 decimal degrees (inclusive)")
 }
 
-#' Check that each supplied value is a logical scalar (`TRUE` or `FALSE`).
+#' Check that each supplied value is TRUE or FALSE
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_boolean`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_boolean: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that supplied values of `active` are logical values.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/active/type_boolean: {}
 #' ```
 #'
-#' An R logical value `TRUE` passes. The text `"TRUE"` produces a type finding
-#' if supplied directly to the rule.
+#' The rule accepts the logical value `TRUE` and reports a type finding if it receives
+#' the text `"TRUE"`.
 #' @keywords internal
-rule_content_type_boolean <- function(inputs, context, parameters) {
+rule_content_type_boolean <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_boolean, "boolean")
 }
 
 #' Check that each supplied value is an ISO calendar date or a whole-day R
 #' `Date`.
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_date`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_date: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that the supplied date is an ISO calendar date or a
+#' whole-day R `Date`.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Metadata/date/type_date: {}
 #' ```
 #'
-#' `"2026-10-02"` passes. `"2026-02-30"` produces a type finding.
+#' `"2026-10-02"` passes, while the invalid date `"2026-02-30"` produces a type finding.
 #' @keywords internal
-rule_content_type_date <- function(inputs, context, parameters) {
+rule_content_type_date <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_date, "date")
 }
 
 #' Check that each supplied value is an ISO UTC timestamp or a finite R
 #' `POSIXct` timestamp.
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/type_datetime`.
-#' @param inputs `field` identifies the field. `cells` supplies the original
-#'   values, their physical coordinates and the mask of filled cells.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' **Rule format:** `<sheet_name>/<field_name>/type_datetime: {}`
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that supplied observation times are ISO UTC timestamps or
+#' finite R `POSIXct` values.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/observed_at/type_datetime: {}
 #' ```
 #'
-#' `"2026-10-02T12:00:00Z"` passes. The timestamp without the trailing `Z`
-#' produces a type finding.
+#' `"2026-10-02T12:00:00Z"` passes, while `"2026-10-02T12:00:00"` produces a type
+#' finding.
 #' @keywords internal
-rule_content_type_datetime <- function(inputs, context, parameters) {
+rule_content_type_datetime <- function(inputs, context, settings) {
   type_rule_findings(inputs, validation_type_checks$type_datetime, "datetime")
 }
 
 #' Check presence when a companion field is filled
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/required_field` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/required_field: <companion_field_name>`
 #'
-#' @param inputs `field` identifies the field. `cells` provides its presence
-#'   mask and physical coordinates.
-#' @param context `fields` resolves the companion on the same sheet. The
-#'   worksheet data, options and cache supply its presence mask.
-#' @param parameters `value` names the companion field on the same sheet.
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- filled     TRUE for each supplied value
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── filled     TRUE for each supplied value
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context [validate_data()] supplies the companion field in `fields` and its
+#'   values from the same worksheet.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `companion_field` | Yes | — | When this field is filled, the target field is required on the same row. |
 #' @return Findings at empty cells whose companion field contains a value.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry requires a unit on each row that supplies a length.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -515,10 +834,10 @@ rule_content_type_datetime <- function(inputs, context, parameters) {
 #' A row with a supplied length and an empty unit receives a finding in the unit
 #' column.
 #' @keywords internal
-rule_content_required_field <- function(inputs, context, parameters) {
+rule_content_required_field <- function(inputs, context, settings) {
   field <- inputs$target
   cells <- inputs$cells
-  value <- parameters$companion_field
+  value <- settings$companion_field
   dependency <- context$fields[[paste(field$sheet, value, sep = ".")]]
   bad <- which(get_filled_field_cells(dependency, context)$filled & !cells$filled)
   problem <- "Value is required by a filled companion field"
@@ -535,35 +854,65 @@ check_rule_content_required_field <- function(entry, rule, context) {
   entry
 }
 
-#' Check membership in the allowed values
+#' Check that each value is in the allowed list
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/enum` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/enum: [<allowed_value>, ...]`
 #'
-#' @param inputs `field` provides the field type. `cells` provides typed
-#'   comparison values, eligible positions and physical coordinates.
-#' @param context Unused.
-#' @param parameters `value` lists the allowed values. `ignore_case` defaults to
-#'   `TRUE` for text comparisons.
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' +-- sheet   Worksheet name
+#' `-- type    Declared field type}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' ├── sheet   Worksheet name
+#' └── type    Declared field type}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- values     Comparison values in eligible-cell order
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── values     Comparison values in eligible-cell order
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `allowed_values` | Yes | — | Allowed values. |
+#' | `ignore_case` | No | `TRUE` | Ignore case when comparing text. |
 #' @return Findings at eligible cells whose values are outside the enumeration.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry restricts supplied quality codes to 1, 2 or 3.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/quality/enum: [1, 2, 3]
 #' ```
 #'
-#' Quality code `2` passes. Quality code `4` produces a finding.
+#' Quality code `2` passes, while code `4` produces a finding.
 #' @keywords internal
-rule_content_enum <- function(inputs, context, parameters) {
+rule_content_enum <- function(inputs, context, settings) {
   cells <- inputs$cells
   field <- inputs$target
-  value <- parameters$allowed_values
+  value <- settings$allowed_values
   eligible <- cells$eligible
   values <- cells$values
   allowed <- unlist(lapply(value, comparison_value, type = field$type), use.names = FALSE)
-  matches <- if (!identical(parameters$ignore_case, FALSE) && field$type %in% c("string", "email"))
+  matches <- if (!identical(settings$ignore_case, FALSE) && field$type %in% c("string", "email"))
     tolower(values) %in% tolower(allowed) else values %in% allowed
   bad <- eligible[!matches]
   problem <- paste("Value is not in enum; allowed values:", paste(unlist(value), collapse = ", "))
@@ -584,30 +933,59 @@ check_rule_content_enum <- function(entry, rule, context) {
   entry
 }
 
-#' Check the inclusive lower bound
+#' Check the lower bound
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/minimum` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/minimum: <minimum_value>`
 #'
-#' @param inputs `field` identifies the field. `cells` supplies eligible
-#'   positions, numeric comparison values and physical coordinates.
-#' @param context Unused.
-#' @param parameters `value` is the inclusive numeric lower bound.
-#' @return Findings at eligible cells with values below the bound.
-#' @section Example:
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- values     Comparison values in eligible-cell order
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── values     Comparison values in eligible-cell order
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `minimum` | Yes | — | Lower limit for the field value. |
+#' | `exclusive` | No | `FALSE` | Reject values equal to the bound. |
+#' @return Findings at eligible cells that violate the bound.
+#' @section In the validation YAML:
+#' This entry requires each supplied count to be at least zero.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/count/minimum: 0
 #' ```
 #'
-#' A count of `0` passes. A count of `-1` produces a finding.
+#' A count of `0` passes, while `-1` produces a finding.
 #' @keywords internal
-rule_content_minimum <- function(inputs, context, parameters) {
+rule_content_minimum <- function(inputs, context, settings) {
   cells <- inputs$cells
-  bound <- parameters$minimum
-  exclusive <- isTRUE(parameters$exclusive)
+  bound <- settings$minimum
+  exclusive <- isTRUE(settings$exclusive)
   bad <- cells$eligible[cells$values < bound | (exclusive & cells$values == bound)]
   problem <- if (exclusive) "Value must be strictly greater than minimum" else "Value is below minimum"
   field_rule_findings(inputs, bad, problem, bound)
@@ -623,30 +1001,59 @@ check_numeric_bound <- function(entry, rule, context) {
 
 check_rule_content_minimum <- check_numeric_bound
 
-#' Check the inclusive upper bound
+#' Check the upper bound
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/maximum` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/maximum: <maximum_value>`
 #'
-#' @param inputs `field` identifies the field. `cells` supplies eligible
-#'   positions, numeric comparison values and physical coordinates.
-#' @param context Unused.
-#' @param parameters `value` is the inclusive numeric upper bound.
-#' @return Findings at eligible cells with values above the bound.
-#' @section Example:
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- values     Comparison values in eligible-cell order
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── values     Comparison values in eligible-cell order
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `maximum` | Yes | — | Upper limit for the field value. |
+#' | `exclusive` | No | `FALSE` | Reject values equal to the bound. |
+#' @return Findings at eligible cells that violate the bound.
+#' @section In the validation YAML:
+#' This entry requires each supplied count to be at most 1000.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Observations/count/maximum: 1000
 #' ```
 #'
-#' A count of `1000` passes. A count of `1001` produces a finding.
+#' A count of `1000` passes, while `1001` produces a finding.
 #' @keywords internal
-rule_content_maximum <- function(inputs, context, parameters) {
+rule_content_maximum <- function(inputs, context, settings) {
   cells <- inputs$cells
-  bound <- parameters$maximum
-  exclusive <- isTRUE(parameters$exclusive)
+  bound <- settings$maximum
+  exclusive <- isTRUE(settings$exclusive)
   bad <- cells$eligible[cells$values > bound | (exclusive & cells$values == bound)]
   problem <- if (exclusive) "Value must be strictly less than maximum" else "Value is above maximum"
   field_rule_findings(inputs, bad, problem, bound)
@@ -654,8 +1061,60 @@ rule_content_maximum <- function(inputs, context, parameters) {
 
 check_rule_content_maximum <- check_numeric_bound
 
-rule_content_minimum_field <- function(inputs, context, parameters) {
-  compare_companion_bound(inputs, context, parameters, lower = TRUE)
+#' Check a lower bound supplied by another field
+#'
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
+#'
+#' **Rule format:** `<sheet_name>/<field_name>/minimum_field: <lower_bound_field_name>`
+#'
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- values     Comparison values in eligible-cell order
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── values     Comparison values in eligible-cell order
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context [validate_data()] supplies the companion field in `fields` and its
+#'   values from the same worksheet.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `companion_field` | Yes | — | Field on the same sheet that supplies the lower bound. |
+#' | `exclusive` | No | `FALSE` | Reject values equal to the bound. |
+#' @return Findings for eligible pairs of values that violate the bound.
+#' @section In the validation YAML:
+#' This entry requires the maximum length to exceed the minimum length on the
+#' same row.
+#'
+#' ```yaml
+#' stages:
+#'   content:
+#'     Samples/maximum_length/minimum_field: {value: minimum_length, exclusive: true}
+#' ```
+#'
+#' With `exclusive: true`, equal minimum and maximum lengths of `15` produce a finding
+#' on the maximum length.
+#' @keywords internal
+rule_content_minimum_field <- function(inputs, context, settings) {
+  compare_companion_bound(inputs, context, settings, lower = TRUE)
 }
 
 check_companion_bound <- function(entry, rule, context) {
@@ -670,21 +1129,49 @@ check_companion_bound <- function(entry, rule, context) {
 
 check_rule_content_minimum_field <- check_companion_bound
 
-#' Compare a value with its companion field on the same row
+#' Check an upper bound supplied by another field
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/maximum_field` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/maximum_field: <upper_bound_field_name>`
 #'
-#' @param inputs `field` identifies the field. `cells` supplies eligible
-#'   positions, comparison values and physical coordinates.
-#' @param context `fields` resolves the companion field. The worksheet data,
-#'   options and cache supply its prepared values.
-#' @param parameters `value` names the companion that supplies the inclusive
-#'   upper bound.
-#' @return Findings where both values are eligible and the field exceeds its
-#'   companion.
-#' @section Example:
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- values     Comparison values in eligible-cell order
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── values     Comparison values in eligible-cell order
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context [validate_data()] supplies the companion field in `fields` and its
+#'   values from the same worksheet.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `companion_field` | Yes | — | Field on the same sheet that supplies the upper bound. |
+#' | `exclusive` | No | `FALSE` | Reject values equal to the bound. |
+#' @return Findings for eligible pairs of values that violate the bound.
+#' @section In the validation YAML:
+#' This entry requires the minimum length to be at most the maximum length on
+#' the same row.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -694,22 +1181,22 @@ check_rule_content_minimum_field <- check_companion_bound
 #' A row with minimum length `16` and maximum length `15` receives a finding in
 #' the minimum length column.
 #' @keywords internal
-rule_content_maximum_field <- function(inputs, context, parameters) {
-  compare_companion_bound(inputs, context, parameters, lower = FALSE)
+rule_content_maximum_field <- function(inputs, context, settings) {
+  compare_companion_bound(inputs, context, settings, lower = FALSE)
 }
 
 check_rule_content_maximum_field <- check_companion_bound
 
-compare_companion_bound <- function(inputs, context, parameters, lower) {
+compare_companion_bound <- function(inputs, context, settings, lower) {
   cells <- inputs$cells
-  name <- parameters$companion_field
+  name <- settings$companion_field
   companion <- context$fields[[paste(inputs$target$sheet, name, sep = ".")]]
   bound <- get_prepared_field_cells(companion, context)
   rows <- intersect(cells$eligible, bound$eligible)
   values <- cells$values[match(rows, cells$eligible)]
   limits <- bound$values[match(rows, bound$eligible)]
   outside <- if (lower) values < limits else values > limits
-  if (isTRUE(parameters$exclusive)) {
+  if (isTRUE(settings$exclusive)) {
     outside <- outside | values == limits
     problem <- if (lower) "Value must be greater than" else "Value must be less than"
   } else {
@@ -720,30 +1207,66 @@ compare_companion_bound <- function(inputs, context, parameters, lower) {
 
 #' Check that values match the regular expression
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/pattern` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/pattern: '<regular_expression>'`
 #'
-#' @param inputs `field` provides the field type. `cells` supplies eligible
-#'   positions, original values and physical coordinates.
-#' @param context Unused.
-#' @param parameters `value` is the regular expression.
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' +-- sheet   Worksheet name
+#' `-- type    Declared field type}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' ├── sheet   Worksheet name
+#' └── type    Declared field type}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- values     Comparison values in eligible-cell order
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── values     Comparison values in eligible-cell order
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `pattern` | Yes | — | Regular expression the submitted text must match. |
 #' @return Findings at eligible cells whose values fail to match.
 #' @details For datetimes, the pattern uses the original text or a UTC
 #'   representation of a typed timestamp.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that the submission identifier consists of exactly three
+#' digits.
+#'
 #' ```yaml
 #' stages:
 #'   content:
 #'     Metadata/submission/pattern: "^[0-9]{3}$"
 #' ```
 #'
-#' `"007"` passes. `"7A0"` produces a finding.
+#' `"007"` passes, while `"7A0"` produces a finding.
+#'
+#' A model declaration with `pattern: {value: ..., severity: warning}` generates
+#' a warning rule. A business YAML file can declare the same rule with
+#' `severity: warning`. The loader checks the regular expression when it reads
+#' the plan.
 #' @keywords internal
-rule_content_pattern <- function(inputs, context, parameters) {
+rule_content_pattern <- function(inputs, context, settings) {
   field <- inputs$target
   cells <- inputs$cells
-  value <- parameters$pattern
+  value <- settings$pattern
   eligible <- cells$eligible
   values <- cells$values
   if (field$type == "datetime") {
@@ -767,19 +1290,49 @@ check_rule_content_pattern <- function(entry, rule, context) {
 
 #' Require exactly one catalogue match
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/reference` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/reference: {value: {id: <catalogue>/<table>/<lookup>, matching: <matching_method>}}`
 #'
-#' @param inputs `field` identifies the field, `id` identifies the rule and
-#'   `cells` supplies eligible original values and physical coordinates.
-#' @param context `references` supplies the catalogue lookup and its aliases.
-#'   `cache` stores the index used for matching.
-#' @param parameters `value$id` identifies the lookup and `value$matching`
-#'   selects the matching policy. `ignore_case` defaults to `TRUE`.
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#'
+#' `inputs$id` is the full rule ID from the YAML.
+#' @param context `references` contains the catalogue lookups. For a direct call, supply
+#'   the lookup named in `id` and a `cache` environment.
+#' @param settings
+#' | Setting | Required | Default | Description |
+#' | --- | --- | --- | --- |
+#' | `id` | Yes | — | Catalogue lookup to search, in the form `catalogue/table/lookup`. |
+#' | `matching` | No | `"exact"` | Use `"exact"` for whole values or `"name"` to match words in a different order. |
+#' | `ignore_case` | No | `TRUE` | Ignore case when comparing text. |
 #' @return Findings for zero or multiple matches. Signals incomplete validation
 #'   when a required lookup is absent.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that each supplied station code matches exactly one
+#' catalogue record using case-sensitive matching.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -790,28 +1343,28 @@ check_rule_content_pattern <- function(entry, rule, context) {
 #'       ignore_case: false
 #' ```
 #'
-#' The rule looks up the station code in the stations catalogue. A code with
-#' zero or multiple matches produces a finding.
+#' A station code produces a finding if it matches zero or multiple records in the
+#' stations table.
 #' @keywords internal
-rule_content_reference <- function(inputs, context, parameters) {
+rule_content_reference <- function(inputs, context, settings) {
   field <- inputs$target
   cells <- inputs$cells
   eligible <- cells$eligible
   if (!length(eligible)) return(empty_findings())
-  ignore_case <- !identical(parameters$ignore_case, FALSE)
-  id <- parameters$id
+  ignore_case <- !identical(settings$ignore_case, FALSE)
+  id <- settings$id
   snapshot <- context$references[[id]]
   if (is.null(snapshot)) signal_validation_incomplete(paste("Missing reference snapshot:", id))
   if (!is.list(snapshot) || is.null(snapshot$values) ||
       !(is.atomic(snapshot$values) || is.list(snapshot$values)))
     stop("Reference snapshot needs values: ", id, call. = FALSE)
-  index <- if (identical(parameters$matching, "exact"))
+  index <- if (identical(settings$matching, "exact"))
     get_validation_lookup_index(id, context, ignore_case) else NULL
   if (is.null(index)) {
     cache_key <- paste0("reference/", inputs$id)
     if (exists(cache_key, context$cache, inherits = FALSE)) index <- context$cache[[cache_key]]
     else {
-      index <- prepare_lookup_index_from_snapshot(id, snapshot, ignore_case, parameters$matching)
+      index <- prepare_lookup_index_from_snapshot(id, snapshot, ignore_case, settings$matching)
       context$cache[[cache_key]] <- index
     }
   }
@@ -843,16 +1396,42 @@ check_rule_content_reference <- function(entry, rule, context) {
 
 #' Check uniqueness across the field's rows
 #'
-#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+#' @description \ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 #'
-#' Generated rule ID `<sheet_name>/<field_name>/unique` in the `content` stage.
+#' **Rule format:** `<sheet_name>/<field_name>/unique: {}`
 #'
-#' @param inputs `field` identifies the field. `cells` supplies eligible
-#'   comparison values and physical coordinates.
-#' @param context Unused.
-#' @param parameters Unused. This rule takes no value.
+#' @param inputs
+#' \enumerate{
+#' \item \code{inputs$target} identifies the field declared in the form model.
+#'
+#' \ifelse{latex}{\preformatted{inputs$target
+#' +-- id      Full field ID (sheet.field)
+#' `-- sheet   Worksheet name}}{\preformatted{inputs$target
+#' ├── id      Full field ID (sheet.field)
+#' └── sheet   Worksheet name}}
+#'
+#' \item \code{inputs$cells} contains the values read from the submitted
+#' worksheet for that field and their row and column positions.
+#'
+#' \ifelse{latex}{\preformatted{inputs$cells
+#' +-- original   Submitted values in worksheet order
+#' +-- eligible   Positions of supplied, correctly typed cells in original
+#' +-- values     Comparison values in eligible-cell order
+#' +-- rows       One-based worksheet row numbers
+#' `-- column     One-based worksheet column number}}{\preformatted{inputs$cells
+#' ├── original   Submitted values in worksheet order
+#' ├── eligible   Positions of supplied, correctly typed cells in original
+#' ├── values     Comparison values in eligible-cell order
+#' ├── rows       One-based worksheet row numbers
+#' └── column     One-based worksheet column number}}
+#' }
+#' @param context Unused by this rule. Pass `list()` when calling it directly.
+#' @param settings This rule takes no settings.
 #' @return Findings at eligible cells that repeat an earlier value.
-#' @section Example:
+#' @section In the validation YAML:
+#' This entry checks that supplied serial numbers are distinct across
+#' equipment rows.
+#'
 #' ```yaml
 #' stages:
 #'   content:
@@ -861,7 +1440,7 @@ check_rule_content_reference <- function(entry, rule, context) {
 #'
 #' If two rows use serial `"EQ-001"`, the later occurrence receives a finding.
 #' @keywords internal
-rule_content_unique <- function(inputs, context, parameters) {
+rule_content_unique <- function(inputs, context, settings) {
   cells <- inputs$cells
   eligible <- cells$eligible
   values <- cells$values
@@ -953,7 +1532,7 @@ run_at_least_one <- function(rule, context) {
 }
 
 #' Check consecutive numbering in worksheet order within each group
-#' @param rule Generated sequence descriptor with start and group_by properties.
+#' @param sequence Sequence settings: start, group_by and optional pattern.
 #' @param field Effective integer or string field definition.
 #' @param context Validation inputs and cached prepared field values.
 #' @return Findings at cells differing from their expected sequence position.

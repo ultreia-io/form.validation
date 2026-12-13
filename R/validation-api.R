@@ -62,10 +62,15 @@ prepare_validation_lookups <- function(references, ids = names(references)) {
 #'   make them fail execution. Use [`prepare_validation_lookups()`][form.validation::prepare_validation_lookups] to reuse
 #'   checked reference keys across submissions.
 #' @param source One diagnostic label identifying the input file or submission.
-#' @param config Named list with optional `blank_strings` (default `FALSE`),
-#'   and `custom` (default empty list).
-#'   `blank_strings = TRUE` treats `""` as absent; whitespace is never trimmed.
-#'   `custom` carries options for callbacks. Unknown configuration keys are errors.
+#' @param config Named list of validation options.
+#'   `blank_strings` defaults to `FALSE`. Set it to `TRUE` to treat `""` as absent
+#'   in rules. Whitespace is preserved.
+#'   `report_row_counts` defaults to `TRUE`. After structure passes, report an
+#'   informational finding for each populated table and a warning for each empty
+#'   table. The count uses declared data fields and excludes blank rows. Set it
+#'   to `FALSE` to omit these findings.
+#'   `custom` carries options for callbacks and defaults to an empty list.
+#'   Unknown configuration keys are errors.
 #' @param prepare_data Optional function taking `data` and returning prepared grids.
 #'   Called once after structure passes, before any content check. It must preserve
 #'   sheet names, order and dimensions. Errors or warnings produce a failed
@@ -174,11 +179,12 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
   config <- normalize_validation_options(config)
   sheets <- plan$sheets
   fields <- plan$fields
-  for (rule in plan$rules) {
+  rules <- plan$rules
+  for (rule in rules) {
     if (rule$kind %in% names(validation_type_checks))
       fields[[rule$field]]$type <- sub("^type_", "", rule$kind)
   }
-  positions <- Filter(function(rule) identical(rule$kind, "sheet_position"), plan$rules)
+  positions <- Filter(function(rule) identical(rule$kind, "sheet_position"), rules)
   ranked <- vapply(positions, `[[`, character(1), "sheet")[order(vapply(positions, `[[`, numeric(1), "value"))]
   context <- list(expected_order = ranked[ranked %in% names(data)], actual_order = names(data)[names(data) %in% ranked],
                   model = plan$model, sheets = sheets, fields = fields, data = data,
@@ -197,7 +203,6 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
   records <- list()
   structure_passed <- TRUE
   preparation_failed <- FALSE
-  rules <- plan$rules
   if (!is.null(prepare_data)) {
     if (any(vapply(rules, function(rule) rule$id == "data/prepare", logical(1)))) {
       stop("data/prepare is reserved for data preparation", call. = FALSE)
@@ -207,7 +212,7 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
       stage = "content", severity = "error")), after = max(c(which(structural), 0L)))
   }
   for (rule in rules) {
-    gated <- !identical(rule$stage, "structure") && (!structure_passed || (preparation_failed && !identical(rule$kind, "row_count")))
+    gated <- !identical(rule$stage, "structure") && (!structure_passed || preparation_failed)
     absent <- !rule$kind %in% c("custom", "sheet_present") && !is.null(rule$sheet) &&
       !rule$sheet %in% names(data)
     outcome <- if (gated) {
@@ -232,7 +237,7 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
           inputs <- lapply(rule$inputs, field_values)
           callback_context <- list(model = context$model, data = context$data,
             references = context$references, config = context$config, field_values = field_values)
-          rule$check(inputs = inputs, context = callback_context, parameters = rule$parameters)
+          rule$check(inputs = inputs, context = callback_context, settings = rule$parameters)
         } else run_generated_rule(rule, context)
         list(status = "completed", message = "", findings = check_findings(found))
       }, warning = function(w) stop(conditionMessage(w), call. = FALSE)),
@@ -262,6 +267,8 @@ validate_data <- function(plan, data, references = list(), source = "<data>", co
         severity = rep(rule$severity, n), source = rep(source, n), stringsAsFactors = FALSE), outcome$findings)
     }
   }
+  if (structure_passed && config$report_row_counts)
+    rows <- c(rows, table_row_count_findings(context, source))
   execution <- do.call(rbind, records)
   rownames(execution) <- NULL
   findings <- if (length(rows)) do.call(rbind, rows) else cbind(

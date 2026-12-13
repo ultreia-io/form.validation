@@ -28,10 +28,10 @@ Install the optional `servr` package once with `install.packages("servr")`. The 
 
 ```r
 # Open the individual report in the browser.
-validation_preview <- preview_validation_report("report/index.html")
+validation_preview <- preview_validation_report("report")
 ```
 
-For a batch, pass the top-level HTML file in its publication directory. Keep R running while reviewing the report, then call `validation_preview$stop_server()` to stop the preview.
+For a batch, pass its publication directory. You can also pass the path to a specific HTML file. Keep R running while reviewing the report, then call `validation_preview$stop_server()` to stop the preview.
 
 Card counts are included in the HTML for individual, aggregate and evidence reports; tables load when needed.
 

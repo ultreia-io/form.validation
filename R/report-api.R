@@ -200,8 +200,8 @@ write_validation_results_csv <- function(result, directory, overwrite = FALSE) {
 # Report previews ---------------------------------------------------------
 
 #' Preview a validation report in a local browser
-#' @param path Existing HTML report. For a batch, pass the top-level HTML file
-#'   in the publication directory.
+#' @param path Existing HTML report or a directory containing `index.html`.
+#'   For a batch, pass its publication directory.
 #' @param browser Open the report in the browser? Defaults to TRUE in an
 #'   interactive R session.
 #' @return A server handle, invisibly. Use its `url` to open the report and
@@ -214,7 +214,7 @@ write_validation_results_csv <- function(result, directory, overwrite = FALSE) {
 #' @examples
 #' \dontrun{
 #' # Open a report that was already generated.
-#' validation_preview <- preview_validation_report("report/index.html")
+#' validation_preview <- preview_validation_report("report")
 #' # Stop this preview when finished.
 #' validation_preview$stop_server()
 #' }

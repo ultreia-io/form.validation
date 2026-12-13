@@ -4,7 +4,7 @@
 \alias{rule_content_reference}
 \title{Require exactly one catalogue match}
 \usage{
-rule_content_reference(inputs, context, parameters)
+rule_content_reference(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -35,8 +35,8 @@ worksheet for that field and their row and column positions.
 \item{context}{\code{references} contains the catalogue lookups. For a direct call, supply
 the lookup named in \code{id} and a \code{cache} environment.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{id} \tab Yes \tab — \tab Catalogue lookup to search, in the form \code{catalogue/table/lookup}. \cr
    \code{matching} \tab No \tab \code{"exact"} \tab Use \code{"exact"} for whole values or \code{"name"} to match words in a different order. \cr
    \code{ignore_case} \tab No \tab \code{TRUE} \tab Ignore case when comparing text. \cr
@@ -47,12 +47,14 @@ Findings for zero or multiple matches. Signals incomplete validation
 when a required lookup is absent.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/reference: \{value: \{id: <catalogue>/<table>/<lookup>, matching: <matching_method>\}\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that each supplied station code matches exactly one
+catalogue record using case-sensitive matching.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

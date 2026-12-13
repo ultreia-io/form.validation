@@ -4,7 +4,7 @@
 \alias{rule_content_primary_key_unique}
 \title{Check primary-key uniqueness}
 \usage{
-rule_content_primary_key_unique(inputs, context, parameters)
+rule_content_primary_key_unique(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -26,8 +26,8 @@ rule_content_primary_key_unique(inputs, context, parameters)
 \item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data and key fields. The primary
 keys stored in \code{cache} are also used by child sheets.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{fields} \tab Yes \tab — \tab Primary-key field names in key order. \cr
 }}
 }
@@ -40,8 +40,10 @@ key.
 
 \strong{Rule format:} \verb{<sheet_name>/primary_key_unique: [<field_name>, ...]}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that each complete station and observation ID pair occurs
+only once in \code{Observations}.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

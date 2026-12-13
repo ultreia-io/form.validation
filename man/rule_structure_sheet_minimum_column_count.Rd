@@ -4,7 +4,7 @@
 \alias{rule_structure_sheet_minimum_column_count}
 \title{Check the minimum number of worksheet columns}
 \usage{
-rule_structure_sheet_minimum_column_count(inputs, context, parameters)
+rule_structure_sheet_minimum_column_count(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -15,8 +15,8 @@ rule_structure_sheet_minimum_column_count(inputs, context, parameters)
 
 \item{context}{\code{data} contains the submitted worksheets, indexed by name.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{minimum_column_count} \tab Yes \tab — \tab Minimum number of worksheet columns. \cr
 }}
 }
@@ -28,8 +28,9 @@ A finding if the worksheet has too few columns, or \code{NULL}.
 
 \strong{Rule format:} \verb{<sheet_name>/sheet_minimum_column_count: <minimum_column_count>}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry requires at least three columns in \code{Metadata}.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   structure:

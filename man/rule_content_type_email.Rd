@@ -4,7 +4,7 @@
 \alias{rule_content_type_email}
 \title{Check that each supplied value is an email address.}
 \usage{
-rule_content_type_email(inputs, context, parameters)
+rule_content_type_email(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -32,18 +32,20 @@ worksheet for that field and their row and column positions.
 
 \item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
 
-\item{parameters}{This rule takes no parameters.}
+\item{settings}{This rule takes no settings.}
 }
 \value{
 Findings for supplied values that fail the type check.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/type_email: \{\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that the supplied contact email has a valid email address
+format.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

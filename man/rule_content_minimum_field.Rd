@@ -4,7 +4,7 @@
 \alias{rule_content_minimum_field}
 \title{Check a lower bound supplied by another field}
 \usage{
-rule_content_minimum_field(inputs, context, parameters)
+rule_content_minimum_field(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -35,8 +35,8 @@ worksheet for that field and their row and column positions.
 \item{context}{\code{\link[=validate_data]{validate_data()}} supplies the companion field in \code{fields} and its
 values from the same worksheet.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{companion_field} \tab Yes \tab — \tab Field on the same sheet that supplies the lower bound. \cr
    \code{exclusive} \tab No \tab \code{FALSE} \tab Reject values equal to the bound. \cr
 }}
@@ -45,12 +45,14 @@ values from the same worksheet.}
 Findings for eligible pairs of values that violate the bound.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/minimum_field: <lower_bound_field_name>}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry requires the maximum length to exceed the minimum length on the
+same row.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

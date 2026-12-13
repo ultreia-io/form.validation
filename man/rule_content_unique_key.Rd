@@ -4,7 +4,7 @@
 \alias{rule_content_unique_key}
 \title{Check for duplicate unique keys}
 \usage{
-rule_content_unique_key(inputs, context, parameters)
+rule_content_unique_key(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -26,8 +26,8 @@ rule_content_unique_key(inputs, context, parameters)
 \item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data, field definitions and
 \code{cache} used to compare keys.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{fields} \tab Yes \tab — \tab Unique-key field names in key order. \cr
 }}
 }
@@ -40,8 +40,10 @@ key.
 
 \strong{Rule format:} \verb{<sheet_name>/unique_key: [<field_name>, ...]}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that each complete station, observation ID and category
+combination occurs only once in \code{Notes}.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

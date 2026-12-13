@@ -4,7 +4,7 @@
 \alias{rule_content_unique}
 \title{Check uniqueness across the field's rows}
 \usage{
-rule_content_unique(inputs, context, parameters)
+rule_content_unique(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -34,18 +34,20 @@ worksheet for that field and their row and column positions.
 
 \item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
 
-\item{parameters}{This rule takes no parameters.}
+\item{settings}{This rule takes no settings.}
 }
 \value{
 Findings at eligible cells that repeat an earlier value.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/unique: \{\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that supplied serial numbers are distinct across
+equipment rows.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

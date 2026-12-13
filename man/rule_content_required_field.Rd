@@ -4,7 +4,7 @@
 \alias{rule_content_required_field}
 \title{Check presence when a companion field is filled}
 \usage{
-rule_content_required_field(inputs, context, parameters)
+rule_content_required_field(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -33,8 +33,8 @@ worksheet for that field and their row and column positions.
 \item{context}{\code{\link[=validate_data]{validate_data()}} supplies the companion field in \code{fields} and its
 values from the same worksheet.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{companion_field} \tab Yes \tab — \tab When this field is filled, the target field is required on the same row. \cr
 }}
 }
@@ -42,12 +42,13 @@ values from the same worksheet.}
 Findings at empty cells whose companion field contains a value.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/required_field: <companion_field_name>}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry requires a unit on each row that supplies a length.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

@@ -4,7 +4,7 @@
 \alias{rule_content_pattern}
 \title{Check that values match the regular expression}
 \usage{
-rule_content_pattern(inputs, context, parameters)
+rule_content_pattern(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -36,8 +36,8 @@ worksheet for that field and their row and column positions.
 
 \item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{pattern} \tab Yes \tab — \tab Regular expression the submitted text must match. \cr
 }}
 }
@@ -45,7 +45,7 @@ worksheet for that field and their row and column positions.
 Findings at eligible cells whose values fail to match.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/pattern: '<regular_expression>'}
 }
@@ -53,8 +53,10 @@ Findings at eligible cells whose values fail to match.
 For datetimes, the pattern uses the original text or a UTC
 representation of a typed timestamp.
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that the submission identifier consists of exactly three
+digits.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:
@@ -62,6 +64,11 @@ representation of a typed timestamp.
 }\if{html}{\out{</div>}}
 
 \code{"007"} passes, while \code{"7A0"} produces a finding.
+
+A model declaration with \verb{pattern: \{value: ..., severity: warning\}} generates
+a warning rule. A business YAML file can declare the same rule with
+\code{severity: warning}. The loader checks the regular expression when it reads
+the plan.
 }
 
 \keyword{internal}

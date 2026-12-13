@@ -4,7 +4,7 @@
 \alias{rule_content_type_latitude}
 \title{Check that a field value is a latitude}
 \usage{
-rule_content_type_latitude(inputs, context, parameters)
+rule_content_type_latitude(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -32,13 +32,13 @@ worksheet for that field and their row and column positions.
 
 \item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
 
-\item{parameters}{This rule takes no parameters.}
+\item{settings}{This rule takes no settings.}
 }
 \value{
 Findings for supplied values that fail the type check.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 Each supplied value must be a finite number from -90 to 90, inclusive.
 Coordinates use signed decimal degrees in WGS 84 (EPSG:4326).
@@ -49,8 +49,10 @@ decimal precision and checks the numeric value and its range.
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/type_latitude: \{\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that supplied latitudes are between -90 and 90 signed
+decimal degrees.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

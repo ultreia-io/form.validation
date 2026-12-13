@@ -4,7 +4,7 @@
 \alias{rule_structure_sheet_present}
 \title{Check that the worksheet is present}
 \usage{
-rule_structure_sheet_present(inputs, context, parameters)
+rule_structure_sheet_present(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -15,7 +15,7 @@ rule_structure_sheet_present(inputs, context, parameters)
 
 \item{context}{\code{data} contains the submitted worksheets, indexed by name.}
 
-\item{parameters}{This rule takes no parameters.}
+\item{settings}{This rule takes no settings.}
 }
 \value{
 A finding for an absent sheet, or \code{NULL}.
@@ -25,8 +25,9 @@ A finding for an absent sheet, or \code{NULL}.
 
 \strong{Rule format:} \verb{<sheet_name>/sheet_present: \{\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that the \code{Metadata} worksheet is present.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   structure:

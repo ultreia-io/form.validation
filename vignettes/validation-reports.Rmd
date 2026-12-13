@@ -42,8 +42,11 @@ Card counts are included in the HTML for individual, aggregate and evidence repo
 Unfinished checks mean validation is incomplete, even when there are no error findings.
 
 The Information findings card shows informational messages without affecting validation status.
-For each table sheet, it includes the loaded row count from the first data row, including blank rows.
-Select the card to filter the report to information findings.
+The engine reports the number of populated data rows in each table after the
+structure stage passes. It reports an empty table as a warning. Select the
+Information or Warnings card to filter for these findings. Set
+`config = list(report_row_counts = FALSE)` when validating a workbook or
+writing a batch plan to omit the counts.
 
 ## Share or refresh the report
 

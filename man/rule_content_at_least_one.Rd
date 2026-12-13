@@ -4,7 +4,7 @@
 \alias{rule_content_at_least_one}
 \title{Check that populated rows supply a selected value}
 \usage{
-rule_content_at_least_one(inputs, context, parameters)
+rule_content_at_least_one(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -24,8 +24,8 @@ rule_content_at_least_one(inputs, context, parameters)
 \item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data and field definitions.
 A row is populated if any declared field contains a value.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{fields} \tab Yes \tab — \tab Fields to check. At least one must be filled on each populated row. \cr
 }}
 }
@@ -37,8 +37,10 @@ One finding per populated row where all selected fields are empty.
 
 \strong{Rule format:} \verb{<sheet_name>/at_least_one: [<field_name>, ...]}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry warns when a populated row in \code{Notes} leaves category, count and
+confirmation empty.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

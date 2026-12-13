@@ -4,7 +4,7 @@
 \alias{rule_content_minimum}
 \title{Check the lower bound}
 \usage{
-rule_content_minimum(inputs, context, parameters)
+rule_content_minimum(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -34,8 +34,8 @@ worksheet for that field and their row and column positions.
 
 \item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{minimum} \tab Yes \tab — \tab Lower limit for the field value. \cr
    \code{exclusive} \tab No \tab \code{FALSE} \tab Reject values equal to the bound. \cr
 }}
@@ -44,12 +44,13 @@ worksheet for that field and their row and column positions.
 Findings at eligible cells that violate the bound.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/minimum: <minimum_value>}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry requires each supplied count to be at least zero.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

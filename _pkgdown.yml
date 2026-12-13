@@ -59,6 +59,10 @@ navbar:
           href: terminology.html
         - text: Validation specification
           href: validation-specification.html
+        - text: Validation rule reference
+          href: validation-rule-reference.html
+        - text: Validation engine
+          href: validation-engine.html
         - text: Validation reports
           href: articles/validation-reports.html
     guides:

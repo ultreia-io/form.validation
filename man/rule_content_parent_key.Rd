@@ -4,7 +4,7 @@
 \alias{rule_content_parent_key}
 \title{Check that each child key exists in its parent sheet}
 \usage{
-rule_content_parent_key(inputs, context, parameters)
+rule_content_parent_key(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -24,8 +24,8 @@ rule_content_parent_key(inputs, context, parameters)
 \item{context}{\code{\link[=validate_data]{validate_data()}} supplies the child worksheet data and the parent keys.
 For a direct call, run the parent primary-key check first with the same \code{cache}.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{sheet} \tab Yes \tab — \tab Parent worksheet name. \cr
    \code{fields} \tab Yes \tab — \tab Child field names, in the order of the corresponding parent key fields. \cr
 }}
@@ -39,8 +39,10 @@ parent.
 
 \strong{Rule format:} \verb{<sheet_name>/parent_key: \{value: \{sheet: <parent_sheet_name>, fields: [<child_field_name>, ...]\}\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that each complete station and observation ID pair in
+\code{Samples} matches an observation.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

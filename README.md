@@ -54,7 +54,9 @@ pak::pak("ultreia-io/form.validation@develop")
 ### Reference
 
 - [Terminology](https://ultreia-io.github.io/form.validation/terminology.html) — definitions used in validation plans, findings and reports.
-- [Validation specification](https://ultreia-io.github.io/form.validation/validation-specification.html) — YAML rule syntax and the rules generated from each form model declaration.
+- [Validation specification](https://ultreia-io.github.io/form.validation/validation-specification.html) — YAML rule syntax, validation stages and results.
+- [Validation rule reference](https://ultreia-io.github.io/form.validation/validation-rule-reference.html) — built-in checks by stage and scope.
+- [Validation engine](https://ultreia-io.github.io/form.validation/validation-engine.html) — plan loading, worksheet values and callback arguments.
 - [Validation reports](https://ultreia-io.github.io/form.validation/articles/validation-reports.html) — report contents and the evidence behind each finding.
 - [R API reference](https://ultreia-io.github.io/form.validation/reference/index.html) — functions and rule callbacks, with their arguments and return values.
 

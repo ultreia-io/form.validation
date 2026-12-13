@@ -4,7 +4,7 @@
 \alias{rule_content_mandatory}
 \title{Check that required cells contain a value}
 \usage{
-rule_content_mandatory(inputs, context, parameters)
+rule_content_mandatory(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -32,18 +32,19 @@ worksheet for that field and their row and column positions.
 
 \item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
 
-\item{parameters}{This rule takes no parameters.}
+\item{settings}{This rule takes no settings.}
 }
 \value{
 Findings at empty required cells.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/mandatory: \{\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry requires a submission identifier in \code{Metadata}.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

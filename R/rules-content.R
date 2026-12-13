@@ -571,7 +571,7 @@ rule_content_type_number <- function(inputs, context, settings) {
 #' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
 #' @section In the validation YAML:
-#' This entry checks that supplied latitudes are between −90 and 90 signed
+#' This entry checks that supplied latitudes are between -90 and 90 signed
 #' decimal degrees.
 #'
 #' ```yaml
@@ -626,7 +626,7 @@ rule_content_type_latitude <- function(inputs, context, settings) {
 #' @param settings This rule takes no settings.
 #' @return Findings for supplied values that fail the type check.
 #' @section In the validation YAML:
-#' This entry checks that supplied longitudes are between −180 and 180 signed
+#' This entry checks that supplied longitudes are between -180 and 180 signed
 #' decimal degrees.
 #'
 #' ```yaml

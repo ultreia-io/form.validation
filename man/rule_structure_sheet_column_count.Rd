@@ -4,7 +4,7 @@
 \alias{rule_structure_sheet_column_count}
 \title{Check the number of worksheet columns}
 \usage{
-rule_structure_sheet_column_count(inputs, context, parameters)
+rule_structure_sheet_column_count(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -15,8 +15,8 @@ rule_structure_sheet_column_count(inputs, context, parameters)
 
 \item{context}{\code{data} contains the submitted worksheets, indexed by name.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{column_count} \tab Yes \tab — \tab Expected number of worksheet columns. \cr
 }}
 }
@@ -28,8 +28,9 @@ A finding if the column count differs, or \code{NULL}.
 
 \strong{Rule format:} \verb{<sheet_name>/sheet_column_count: <expected_column_count>}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry requires exactly 11 columns in \code{Observations}.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   structure:

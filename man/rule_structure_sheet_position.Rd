@@ -4,7 +4,7 @@
 \alias{rule_structure_sheet_position}
 \title{Check the relative order of the worksheet}
 \usage{
-rule_structure_sheet_position(inputs, context, parameters)
+rule_structure_sheet_position(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{The rule reads these inputs.
@@ -16,8 +16,8 @@ rule_structure_sheet_position(inputs, context, parameters)
 \item{context}{\code{actual_order} and \code{expected_order} list the submitted and expected
 order of the declared worksheets present in the workbook.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{position} \tab Yes \tab — \tab Expected worksheet position, starting at 1. \cr
 }}
 }
@@ -29,8 +29,9 @@ A finding with the actual and expected relative positions, or \code{NULL}.
 
 \strong{Rule format:} \verb{<sheet_name>/sheet_position: <required_position>}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry places \code{Observations} second in the expected worksheet order.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   structure:

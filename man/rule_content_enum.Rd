@@ -4,7 +4,7 @@
 \alias{rule_content_enum}
 \title{Check that each value is in the allowed list}
 \usage{
-rule_content_enum(inputs, context, parameters)
+rule_content_enum(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\enumerate{
@@ -36,8 +36,8 @@ worksheet for that field and their row and column positions.
 
 \item{context}{Unused by this rule. Pass \code{list()} when calling it directly.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{allowed_values} \tab Yes \tab — \tab Allowed values. \cr
    \code{ignore_case} \tab No \tab \code{TRUE} \tab Ignore case when comparing text. \cr
 }}
@@ -46,12 +46,13 @@ worksheet for that field and their row and column positions.
 Findings at eligible cells whose values are outside the enumeration.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/enum: [<allowed_value>, ...]}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry restricts supplied quality codes to 1, 2 or 3.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

@@ -105,7 +105,7 @@ numbers. Intersect the eligible positions to select rows where both values
 can be checked. The generated rules handle missing or incorrectly typed values.
 
 ```{r define-callback, eval=FALSE}
-rule_content_in_atlantic_ocean <- function(inputs, context, parameters) {
+rule_content_in_atlantic_ocean <- function(inputs, context, settings) {
   latitude <- inputs$latitude
   longitude <- inputs$longitude
 
@@ -127,7 +127,7 @@ rule_content_in_atlantic_ocean <- function(inputs, context, parameters) {
 
   form.validation::create_validation_findings(
     message = "Position is outside the test area.",
-    sheet = parameters$sheet,
+    sheet = settings$sheet,
     row = latitude$rows[positions[outside]],
     value = Map(
       function(lat, lon) c(latitude = lat, longitude = lon),
@@ -139,12 +139,12 @@ rule_content_in_atlantic_ocean <- function(inputs, context, parameters) {
 }
 ```
 
-The engine supplies `parameters$sheet` from the rule ID and adds the rule's
+The engine supplies `settings$sheet` from the rule ID and adds the rule's
 severity to the findings. This callback uses the polygon already loaded in R.
 
 Try the callback on the point at latitude 15 and longitude 60 in worksheet
 row 3. Each field supplies one eligible value. This rule gets its sheet name
-from `parameters` and uses no additional context.
+from `settings` and uses no additional context.
 
 ```{r call-callback, eval=FALSE}
 finding <- rule_content_in_atlantic_ocean(
@@ -153,7 +153,7 @@ finding <- rule_content_in_atlantic_ocean(
     longitude = list(original = list(60), eligible = 1L, rows = 3L)
   ),
   context = list(),
-  parameters = list(sheet = "Positions")
+  settings = list(sheet = "Positions")
 )
 ```
 
@@ -171,7 +171,7 @@ finding[c("sheet", "row", "message")]
 > Confirm that an outside point produces a finding at the expected row.
 
 Register the callback when loading the two rule files. Keep `inputs`, `context`
-and `parameters` in the signature. The loader names the callback and the YAML
+and `settings` in the signature. The loader names the callback and the YAML
 rule if it finds a missing argument.
 
 ```{r load-rule, eval=FALSE}
@@ -210,8 +210,8 @@ subset(position_result$findings, severity == "error", select = c(rule_id, row))
 
 ```text
                        rule_id row
-2 Positions/latitude/mandatory   4
-3  Positions/in_atlantic_ocean   3
+1 Positions/latitude/mandatory   4
+2  Positions/in_atlantic_ocean   3
 ```
 
 The generated presence rule reports the missing latitude at row 4. The

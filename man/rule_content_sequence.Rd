@@ -4,7 +4,7 @@
 \alias{rule_content_sequence}
 \title{Check consecutive numbering within each group}
 \usage{
-rule_content_sequence(inputs, context, parameters)
+rule_content_sequence(inputs, context, settings)
 }
 \arguments{
 \item{inputs}{\code{inputs$target} identifies the field declared in the form model.
@@ -20,8 +20,8 @@ rule_content_sequence(inputs, context, parameters)
 \item{context}{\code{\link[=validate_data]{validate_data()}} supplies the worksheet data and the definitions
 of the numbered field and its grouping fields.}
 
-\item{parameters}{\tabular{llll}{
-   Parameter \tab Required \tab Default \tab Description \cr
+\item{settings}{\tabular{llll}{
+   Setting \tab Required \tab Default \tab Description \cr
    \code{start} \tab Yes \tab — \tab First number in each group. \cr
    \code{group_by} \tab Yes \tab — \tab Field names that define each group. \cr
    \code{pattern} \tab No \tab \code{NULL} \tab Check the sequence number only when the value matches this regular expression. \cr
@@ -31,12 +31,14 @@ of the numbered field and its grouping fields.}
 Findings at eligible cells with an unexpected sequence number.
 }
 \description{
-\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Sheet / field</span>}}{\code{Stage: Content} \code{Scope: Sheet / field}}
+\ifelse{html}{\out{<span class="badge text-bg-primary">Stage: Content</span> <span class="badge text-bg-secondary">Scope: Field</span>}}{\code{Stage: Content} \code{Scope: Field}}
 
 \strong{Rule format:} \verb{<sheet_name>/<field_name>/sequence: \{value: \{start: <first_number>, group_by: [<group_field_name>, ...]\}\}}
 }
-\section{YAML declaration}{
+\section{In the validation YAML}{
 
+This entry checks that four-digit item numbers run consecutively from 1
+within each batch.
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{stages:
   content:

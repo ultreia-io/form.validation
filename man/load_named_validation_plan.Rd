@@ -19,7 +19,9 @@ load_named_validation_plan(
 \item{directory}{Directory containing \verb{<name>-generated-validation.yaml} and optionally
 \verb{<name>-business-validation.yaml}.}
 
-\item{checks}{Named callback functions for custom rules.}
+\item{checks}{Named functions for business rules. Use \verb{rule_<stage>_<control>}
+for validation callbacks and \verb{check_rule_<stage>_<control>} for optional
+settings checks performed during plan loading.}
 
 \item{lookup_configuration}{Optional catalogue configuration for model metadata.}
 

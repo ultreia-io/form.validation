@@ -11,7 +11,9 @@ read_validation_plan_from_rulesets(paths, model, checks = list())
 
 \item{model}{In-memory form model supplying the positions of fields and the callback context.}
 
-\item{checks}{Named callback functions, named \verb{rule_<stage>_<control>} using the last component of each custom rule ID.}
+\item{checks}{Named functions for business rules. Use \verb{rule_<stage>_<control>}
+for validation callbacks and \verb{check_rule_<stage>_<control>} for optional
+settings checks performed during plan loading.}
 }
 \value{
 A \code{validation_plan} for \code{\link[=validate_data]{validate_data()}}.
@@ -21,14 +23,25 @@ Read a validation plan from explicit rule files
 }
 \details{
 Reads the saved structure and ordered rules. The model locates fields.
-The YAML supplies the checks and their parameters.
+The YAML supplies the checks and their settings.
 Business rule IDs use \verb{<sheet_name>/<control>} or \verb{<sheet_name>/<field_name>/<control>}.
-Use \code{inputs} to bind named fields. Other rule values and the target
-sheet and optional field ID are passed in \code{parameters}.
+Field rules named \code{pattern} in the content stage can use the built-in
+callback. Supply the regular expression as \code{value} and set \code{severity} if
+needed. Supply a named function in \code{checks} to bind an R callback to a
+business rule explicitly.
+For supplied callbacks, use \code{inputs} to bind named fields. Other rule
+values and the target
+sheet and optional field ID are passed in \code{settings}.
 Severity defaults to \code{error}, and description to the rule ID.
 Supply the callbacks explicitly. Declare \code{inputs}, \code{context} and
-\code{parameters} as named arguments. The loader rejects \code{...}.
+\code{settings} as named arguments. The loader rejects \code{...}.
 A signature error identifies the callback, rule ID and missing arguments.
+
+An optional settings checker receives \code{entry} (the parsed YAML entry),
+\code{rule} (the rule descriptor, including its target and resolved inputs),
+and \code{context} (the model’s \code{sheets} and \code{fields}).
+Signal an error to reject the declaration. The loader ignores the return
+value and includes the rule ID and checker name in any error.
 }
 \seealso{
 \code{\link[=load_named_validation_plan]{load_named_validation_plan()}}, \code{\link[=read_validation_schema]{read_validation_schema()}}

@@ -25,3 +25,14 @@ test_that("preview starts on loopback and opens the requested report path", {
   expect_identical(preview$host, "127.0.0.1")
   expect_match(preview$url, "/Review%20%231%20%2520.html", fixed = TRUE)
 })
+
+test_that("preview opens index.html from a report directory", {
+  skip_on_cran()
+  skip_if_not_installed("servr")
+  report_directory <- withr::local_tempdir()
+  writeLines("<title>Validation report</title>", file.path(report_directory, "index.html"))
+
+  preview <- suppressMessages(preview_validation_report(report_directory, browser = FALSE))
+  on.exit(preview$stop_server())
+  expect_match(preview$url, "/index.html$", perl = TRUE)
+})

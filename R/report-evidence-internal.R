@@ -54,6 +54,7 @@ read_report_evidence <- function(path) {
   if (!identical(value$schema_version, 3L) || !"catalogues" %in% names(value) ||
       !all(c("reference", "conversion", "primary_key") %in% names(value$parts)))
     stop("Unsupported prepared evidence: ", path)
+  check_reference_evidence_folders(value$catalogues)
   value
 }
 
@@ -75,13 +76,13 @@ write_individual_evidence <- function(report, directory, report_filename, title,
                                       stylesheet, logo, assets_directory, overwrite) {
   evidence <- report$evidence
   if (is.null(evidence)) stop("Report has no prepared evidence; call prepare_validation_report_data() again")
+  check_reference_evidence_folders(evidence$catalogues)
   kinds <- c(conversion = "conversion", primary_key = "primary-key")
   reference_reports <- list()
   old_path <- file.path(directory, "evidence.json")
   if (overwrite && file.exists(old_path)) {
     old <- jsonlite::read_json(old_path, simplifyVector = FALSE)
-    folders <- vapply(old$catalogues, `[[`, character(1), "folder")
-    if (any(!grepl("^reference-[0-9a-f]+-evidence$", folders))) stop("Unsafe saved evidence folder")
+    folders <- check_reference_evidence_folders(old$catalogues)
     unlink(file.path(directory, folders), recursive = TRUE)
   }
   paths <- stats::setNames(vector("list", length(kinds)), names(kinds))
@@ -144,13 +145,33 @@ reference_catalogues <- function(lookups) {
   for (lookup in lookups) {
     id <- lookup$catalogue
     label <- if (is.null(lookup$catalogue_label)) id else lookup$catalogue_label
-    # Hex encoding is deterministic, collision-free and safe as a path component.
-    folder <- paste0("reference-", paste(sprintf("%02x", as.integer(charToRaw(enc2utf8(id)))), collapse = ""), "-evidence")
+    folder <- reference_evidence_folder(id)
     spec <- list(id = id, label = label, folder = folder)
     if (!is.null(result[[id]]) && !identical(result[[id]], spec)) stop("Conflicting catalogue metadata: ", id)
     result[[id]] <- spec
   }
   result
+}
+
+reference_evidence_folder <- function(ids) {
+  if (any(!grepl("\\A[A-Za-z][A-Za-z0-9_.-]*\\z", ids, perl = TRUE)))
+    stop("Invalid catalogue ID for an evidence folder", call. = FALSE)
+  paste0("reference-", ids, "-evidence", recycle0 = TRUE)
+}
+
+# Use the same portable names when writing reports and reading stored paths.
+check_reference_evidence_folders <- function(catalogues) {
+  ids <- vapply(catalogues, `[[`, character(1), "id")
+  folders <- vapply(catalogues, `[[`, character(1), "folder")
+  if (!identical(unname(folders), reference_evidence_folder(unname(ids))))
+    stop("Invalid catalogue evidence folder", call. = FALSE)
+  if (anyDuplicated(tolower(folders)))
+    stop("Catalogue evidence folders must be unique regardless of case", call. = FALSE)
+  invisible(folders)
+}
+
+is_reference_evidence_folder <- function(path) {
+  grepl("\\Areference-[a-z][a-z0-9_.-]*-evidence\\z", path, perl = TRUE, ignore.case = TRUE)
 }
 
 #' Collect reference findings using their structured targets

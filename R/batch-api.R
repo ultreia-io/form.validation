@@ -57,7 +57,7 @@ write_validation_batch_plan <- function(inputs, jobs, resources, directory,
         !identical(unname(utils::head(parts, -1L)), unname(as.character(groups))))
       stop("Input path differs from grouping metadata: ", inputs$relative[i], call. = FALSE)
     if (parts[1L] %in% c("report-assets", "conversion-evidence", "primary-key-evidence", "logs") ||
-        grepl("^reference-[0-9a-f]+-evidence$", parts[1L]))
+        any(is_reference_evidence_folder(parts)))
       stop("Input path uses a reserved publication directory", call. = FALSE)
   }
   form.model::require_unique_named_list(resources, "resources")

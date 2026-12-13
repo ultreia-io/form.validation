@@ -5,9 +5,12 @@ test_that('a saved survey batch can bind its generated callbacks and prepare rep
   source <- file.path(input_dir, 'survey.xlsx')
   file.copy(form.model::resolve_package_resource_path('examples/survey/form.xlsx', 'form.model'), source)
   model <- upstream_model()
-  references <- list("code_lists/stations/code" = list(values = c('ST01', 'ST02')),
+  references <- list("code_lists/stations/code" = list(values = 'unmatched-station'),
     "code_lists/observers/code" = list(values = c('observer-1', 'observer-2')),
     'registries/contacts/email' = list(values = 'survey@example.org'))
+  attr(references, "provenance") <- lapply(references, function(.) {
+    list(status = "available", sha256 = strrep("a", 64))
+  })
   files <- data.frame(path = source, relative = '2026/survey.xlsx', job = 'survey', year = '2026')
   jobs <- data.frame(id = 'survey', resource = 'survey', plan = 'survey')
   survey_plan <- create_validation_plan(model)
@@ -16,6 +19,10 @@ test_that('a saved survey batch can bind its generated callbacks and prepare rep
     rule
   })
   bundles <- list(survey = list(plans = list(survey = survey_plan), references = references))
+  reserved <- transform(files, relative = "2026/reference-code_lists-evidence/survey.xlsx",
+    country = "reference-code_lists-evidence")
+  expect_error(write_validation_batch_plan(reserved, jobs, bundles, file.path(root, "reserved"),
+    group_columns = c("year", "country")), "reserved publication directory")
   plan <- write_validation_batch_plan(files, jobs, bundles, file.path(root, 'batch'),
     group_columns = 'year', metadata = list(private_note = 'private-test-value'))
   state <- validate_batch(plan)
@@ -32,6 +39,10 @@ test_that('a saved survey batch can bind its generated callbacks and prepare rep
   expect_true(file.exists(file.path(publication, '2026', 'survey.xlsx', 'index.html')))
   manifest <- jsonlite::read_json(paste0(publication, '.json'), simplifyVector = TRUE)
   expect_identical(manifest$comment, 'Survey batch')
+  expect_identical(manifest$catalogue_reports$code_lists$folder, "reference-code_lists-evidence")
+  expect_true(file.exists(file.path(publication, "reference-code_lists-evidence", "index.html")))
+  expect_true(file.exists(file.path(publication, "2026", "survey.xlsx",
+    "reference-code_lists-evidence", "index.html")))
   expect_false(grepl('private-test-value', paste(readLines(file.path(publication, 'index.html')), collapse = '')))
   plan_path <- file.path(plan$directory, "plan.rds")
   expect_identical(read_validation_batch_plan(plan_path)$id, plan$id)

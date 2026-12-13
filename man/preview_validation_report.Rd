@@ -7,8 +7,8 @@
 preview_validation_report(path, browser = interactive())
 }
 \arguments{
-\item{path}{Existing HTML report. For a batch, pass the top-level HTML file
-in the publication directory.}
+\item{path}{Existing HTML report or a directory containing \code{index.html}.
+For a batch, pass its publication directory.}
 
 \item{browser}{Open the report in the browser? Defaults to TRUE in an
 interactive R session.}
@@ -29,7 +29,7 @@ viewing the report.
 \examples{
 \dontrun{
 # Open a report that was already generated.
-validation_preview <- preview_validation_report("report/index.html")
+validation_preview <- preview_validation_report("report")
 # Stop this preview when finished.
 validation_preview$stop_server()
 }

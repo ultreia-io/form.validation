@@ -200,8 +200,8 @@ write_validation_results_csv <- function(result, directory, overwrite = FALSE) {
 # Report previews ---------------------------------------------------------
 
 #' Preview a validation report in a local browser
-#' @param path Existing HTML report. For a batch, pass the top-level HTML file
-#'   in the publication directory.
+#' @param path Existing HTML report or a directory containing `index.html`.
+#'   For a batch, pass its publication directory.
 #' @param browser Open the report in the browser? Defaults to TRUE in an
 #'   interactive R session.
 #' @return A server handle, invisibly. Use its `url` to open the report and
@@ -214,7 +214,7 @@ write_validation_results_csv <- function(result, directory, overwrite = FALSE) {
 #' @examples
 #' \dontrun{
 #' # Open a report that was already generated.
-#' validation_preview <- preview_validation_report("report/index.html")
+#' validation_preview <- preview_validation_report("report")
 #' # Stop this preview when finished.
 #' validation_preview$stop_server()
 #' }
@@ -224,6 +224,7 @@ preview_validation_report <- function(path, browser = interactive()) {
   if (!is.logical(browser) || length(browser) != 1L || is.na(browser))
     stop("browser must be TRUE or FALSE", call. = FALSE)
   path <- path.expand(path)
+  if (dir.exists(path)) path <- file.path(path, "index.html")
   if (!grepl("[.]html?$", path, ignore.case = TRUE) || !file.exists(path) || dir.exists(path))
     stop("Expected an existing HTML report: ", path, call. = FALSE)
   if (!requireNamespace("servr", quietly = TRUE))
@@ -472,6 +473,7 @@ write_aggregate_validation_reports <- function(descriptors, directory, group_col
     issues[[i]] <- grouped(detail[detail$kind == "validation", , drop = FALSE], by_input = TRUE)
     execution[[i]] <- grouped(detail[detail$kind != "validation", , drop = FALSE], by_input = TRUE)
   }
+  check_reference_evidence_folders(catalogues)
   if (!length(files)) {
     files <- data.frame(input = character(), report = character(), status = character(),
       structure_passed = character(), errors = character(), warnings = character(), infos = character(), incomplete = character(), failed = character())

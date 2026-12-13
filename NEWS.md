@@ -1,3 +1,8 @@
+# form.validation 0.13.0
+
+* [feature] Use catalogue IDs in reference evidence folder names.
+* [feature] Let `preview_validation_report()` open a report directory.
+
 # form.validation 0.12.0
 
 * [dependencies] Require form.model 0.14.0.

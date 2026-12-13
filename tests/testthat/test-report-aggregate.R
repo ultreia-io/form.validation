@@ -76,10 +76,25 @@ test_that("aggregate evidence retains each form's unmatched codes and unconverte
     result <- validate_data(plan, data, fixture_references(),
       source = form, prepare_data = function(data) convert_form_field_values(data, fixture_model()))
     report <- prepare_validation_report_data(result, fixture_model(), reference_provenance = provenance)
-    write_validation_report(report, file.path(directory, form, "index.html"))
+    output <- file.path(directory, form)
+    report_path <- file.path(output, "index.html")
+    evidence_folder <- "reference-code_lists-evidence"
+    write_validation_report(report, report_path)
+    expect_true(file.exists(file.path(output, evidence_folder, "index.html")))
+    expect_match(paste(readLines(report_path), collapse = "\n"),
+      paste0(evidence_folder, "/index.html"), fixed = TRUE)
+
+    if (form == "first") {
+      stale_file <- file.path(output, evidence_folder, "stale.csv")
+      writeLines("stale", stale_file)
+      write_validation_report(report, report_path, overwrite = TRUE)
+      expect_false(file.exists(stale_file))
+      expect_true(file.exists(file.path(output, evidence_folder, "index.html")))
+    }
   }
 
   pages <- write_aggregate_validation_reports(descriptors, directory, group_columns = character())
+  expect_identical(unname(attr(pages, "reference_report")), "reference-code_lists-evidence/index.html")
   html <- paste(readLines(file.path(directory, "index.html")), collapse = "\n")
   evidence <- function(kind) {
     page <- attr(pages, kind)
@@ -121,4 +136,18 @@ test_that("conversion reports aggregate saved evidence from an unversioned R pla
   expect_identical(evidence[["Expected type"]], "integer")
   expect_identical(evidence$Cells, "A1:A2")
   expect_equal(evidence$Occurrences, 2L)
+})
+
+test_that("reference evidence folder names use the catalogue ID", {
+  ids <- c("code_lists", "registries", "Meta-v1.local")
+  lookups <- lapply(ids, function(id) list(catalogue = id))
+  catalogues <- reference_catalogues(lookups)
+  folders <- check_reference_evidence_folders(catalogues)
+
+  expect_identical(unname(folders), paste0("reference-", ids, "-evidence"))
+  expect_true(all(is_reference_evidence_folder(folders)))
+  expect_error(reference_evidence_folder("../outside"), "Invalid catalogue ID")
+
+  ambiguous <- reference_catalogues(list(list(catalogue = "Code_lists"), list(catalogue = "code_lists")))
+  expect_error(check_reference_evidence_folders(ambiguous), "unique regardless of case")
 })

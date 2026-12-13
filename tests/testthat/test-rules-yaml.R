@@ -110,6 +110,108 @@ test_that("required_field must name a companion on the target sheet in the YAML"
     fixed = TRUE)
 })
 
+test_that("the generator carries enum, bound and sequence severities into findings", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  definition <- list(
+    schema_version = "1.0.0",
+    form = list(id = "records", version = "1", kind = "workbook"),
+    sheets = list(Records = list(
+      layout = list(kind = "table", start_row = 1L),
+      fields = list(
+        group = list(type = "string"),
+        unit = list(type = "string",
+          enum = list(values = list("cm", "m"), ignore_case = FALSE, severity = "warning")),
+        lower = list(type = "integer"),
+        upper = list(type = "integer"),
+        count = list(type = "integer",
+          minimum = list(value = 0L, severity = "info"),
+          maximum = list(value = 10L, exclusive = TRUE, severity = "warning"),
+          minimum_field = list(field = "lower", severity = "warning"),
+          maximum_field = list(field = "upper", exclusive = TRUE, severity = "info")),
+        item = list(type = "integer",
+          sequence = list(start = 1L, group_by = list("group"), severity = "warning"))))))
+  model <- form.model::as_form_model(definition)
+  write_validation_rules(model, path)
+  saved <- read_rules_yaml(path)$stages$content
+  expected <- c("Records/unit/enum" = "warning", "Records/count/minimum" = "info",
+    "Records/count/maximum" = "warning", "Records/count/minimum_field" = "warning",
+    "Records/count/maximum_field" = "info", "Records/item/sequence" = "warning")
+  expect_identical(vapply(saved[names(expected)], `[[`, character(1), "severity"), expected)
+  expect_identical(saved[["Records/unit/enum"]]$ignore_case, FALSE)
+  expect_identical(saved[["Records/count/maximum"]]$exclusive, TRUE)
+  expect_identical(saved[["Records/count/maximum_field"]]$exclusive, TRUE)
+  expect_named(saved[["Records/item/sequence"]]$value, c("start", "group_by"))
+
+  data <- list(Records = data.frame(group = "A", unit = c("CM", "cm", "m"),
+    lower = 1L, upper = 9L, count = c(-1L, 11L, 5L), item = c(1L, 3L, 3L)))
+  for (plan in list(create_validation_plan(model), read_validation_plan_from_rulesets(path, model))) {
+    result <- validate_data(plan, data)
+    findings <- declared_findings(result)
+    expect_true(result$valid)
+    expect_setequal(findings$rule_id, names(expected))
+    expect_identical(unname(expected[findings$rule_id]), findings$severity)
+  }
+})
+
+test_that("generated pattern rules use the model severity and default to error", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  definition <- fixture_definition()
+  id <- "Observations/site/pattern"
+  for (pattern in list("^north$", list(value = "^north$"),
+      list(value = "^north$", severity = "warning"),
+      list(value = "^north$", severity = "info"))) {
+    definition$sheets$Observations$fields$site$pattern <- pattern
+    model <- resolved_fixture_model(definition)
+    explicit <- is.list(pattern) && !is.null(pattern$severity)
+    severity <- if (explicit) pattern$severity else "error"
+    expected <- if (explicit) list(value = "^north$", severity = severity) else "^north$"
+
+    write_validation_rules(model, path, overwrite = TRUE)
+    expect_identical(yaml::read_yaml(path)$stages$content[[id]], expected)
+    for (plan in list(create_validation_plan(model), read_validation_plan_from_rulesets(path, model))) {
+      result <- validate_data(plan, fixture_data(), fixture_references())
+      findings <- declared_findings(result)
+      expect_identical(findings$rule_id, id)
+      expect_identical(findings$severity, severity)
+      expect_identical(result$valid, severity != "error")
+    }
+  }
+})
+
+test_that("business YAML can use the built-in pattern rule", {
+  model <- fixture_model()
+  directory <- withr::local_tempdir()
+  generated <- file.path(directory, "generated.yaml")
+  business <- file.path(directory, "business.yaml")
+  write_validation_rules(model, generated, version = "1")
+  rule_id <- "Observations/site/pattern"
+  write_business_rule <- function(id, value) {
+    entry <- stats::setNames(list(list(value = value, severity = "warning")), id)
+    document <- list(schema_version = "1.0.0", rules_version = "1",
+      model = list(id = "fixture", version = "1"), stages = list(content = entry))
+    yaml::write_yaml(document, business)
+  }
+
+  write_business_rule(rule_id, "^north$")
+  paths <- c(generated, business)
+  plan <- read_validation_plan_from_rulesets(paths, model)
+  expect_identical(tail(plan$rulesets$content, 1L), rule_id)
+  result <- validate_data(plan, fixture_data(), fixture_references())
+  findings <- declared_findings(result)
+  expect_true(result$valid)
+  expect_identical(findings$rule_id, rule_id)
+  expect_identical(findings$severity, "warning")
+  expect_identical(findings$row, 2L)
+  expect_identical(findings$value[[1L]], "south")
+
+  write_business_rule(rule_id, "[")
+  expect_error(read_validation_plan_from_rulesets(paths, model),
+    "Observations/site/pattern: invalid value", fixed = TRUE)
+  write_business_rule("Observations/pattern", "^north$")
+  expect_error(read_validation_plan_from_rulesets(paths, model),
+    "Observations/pattern: pattern requires a field target", fixed = TRUE)
+})
+
 test_that("pattern must be a valid PCRE expression when loading the YAML", {
   model <- fixture_model()
   path <- withr::local_tempfile(fileext = ".yaml")
@@ -163,7 +265,7 @@ test_that("parameterless generated rules use empty mappings or just severity", {
   document <- read_rules_yaml(paths)
   expect_identical(document$stages$structure[["Cover/sheet_present"]],
     stats::setNames(list(), character()))
-  expect_identical(names(document$stages$content[["Observations/row_count"]]), "severity")
+  expect_false("Observations/row_count" %in% names(document$stages$content))
   expect_named(document$stages$content[["Observations/amount/type_number"]], character())
   expect_named(document$stages$content[["Observations/id/unique"]], character())
 
@@ -444,7 +546,7 @@ test_that("the model locates the cell and the saved YAML decides what to check",
   expect_identical(findings$rule_id, "Cover/title/mandatory")
 })
 
-test_that("compact parameters preserve quoted text and numeric values", {
+test_that("compact settings preserve quoted text and numeric values", {
   d <- fixture_definition()
   d$sheets$Observations$fields$amount$minimum <- 0.12345678901234567
   d$sheets$Observations$fields$unit$enum <- list("01", "true", "a: b", "quote\"", "line\nbreak")
@@ -470,7 +572,7 @@ test_that("business IDs bind the callback and field without duplicate properties
   names(document$stages$content) <- "Observations/amount/inspect_amount"
   yaml::write_yaml(document, business)
   seen <- NULL
-  inspect <- function(inputs, context, parameters) { seen <<- parameters; NULL }
+  inspect <- function(inputs, context, settings) { seen <<- settings; NULL }
   plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(rule_content_inspect_amount = inspect))
   validate_data(plan, fixture_data(), fixture_references())
   expect_identical(seen$sheet, "Observations")
@@ -508,26 +610,80 @@ test_that("business callback signatures are checked when the YAML plan is loaded
   model <- fixture_model()
 
   expect_error(read_validation_plan_from_rulesets(paths, model,
-    checks = list(rule_content_total_amount = function(inputs, parameters) NULL)),
+    checks = list(rule_content_total_amount = function(inputs, settings) NULL)),
     "Invalid callback signature: rule_content_total_amount (Observations/total_amount). Missing arguments: context",
     fixed = TRUE)
   expect_error(read_validation_plan_from_rulesets(paths, model,
+    checks = list(rule_content_total_amount = function(inputs, context, parameters) NULL)),
+    "Invalid callback signature: rule_content_total_amount (Observations/total_amount). Missing arguments: settings",
+    fixed = TRUE)
+  expect_error(read_validation_plan_from_rulesets(paths, model,
     checks = list(rule_content_total_amount = function() NULL)),
-    "Missing arguments: inputs, context, parameters", fixed = TRUE)
+    "Missing arguments: inputs, context, settings", fixed = TRUE)
 
   expect_error(read_validation_plan_from_rulesets(paths, model,
     checks = list(rule_content_total_amount = function(inputs, ...) NULL)),
-    "'...' is not allowed. Missing arguments: context, parameters", fixed = TRUE)
+    "'...' is not allowed. Missing arguments: context, settings", fixed = TRUE)
   expect_error(read_validation_plan_from_rulesets(paths, model,
-    checks = list(rule_content_total_amount = function(inputs, context, parameters, ...) NULL)),
+    checks = list(rule_content_total_amount = function(inputs, context, settings, ...) NULL)),
     "Invalid callback signature: rule_content_total_amount (Observations/total_amount). '...' is not allowed.",
     fixed = TRUE)
 
-  rule_content_total_amount <- function(inputs, context, parameters) NULL
+  rule_content_total_amount <- function(inputs, context, settings) NULL
   plan <- read_validation_plan_from_rulesets(paths, model,
     checks = list(rule_content_total_amount = rule_content_total_amount))
   result <- validate_data(plan, fixture_data(), fixture_references())
   expect_identical(tail(result$execution$status, 1L), "completed")
+})
+
+test_that("business settings checkers run once at plan loading and can reject YAML settings", {
+  generated <- rule_paths()
+  on.exit(unlink(dirname(generated), recursive = TRUE))
+  business <- business_path()
+  on.exit(unlink(business), add = TRUE)
+  change_rules(business, function(document) {
+    document$stages$content[["Observations/total_amount"]]$inputs <-
+      list(amount = "Observations.amount")
+    document
+  })
+  paths <- c(generated, business)
+  model <- fixture_model()
+  checked <- list()
+  executed <- list()
+  validate <- function(inputs, context, settings) {
+    executed[[length(executed) + 1L]] <<- settings$maximum
+    NULL
+  }
+  check_settings <- function(entry, rule, context) {
+    maximum <- entry$maximum
+    if (!is.numeric(maximum) || length(maximum) != 1L || !is.finite(maximum))
+      stop("maximum must be a finite number", call. = FALSE)
+    checked[[length(checked) + 1L]] <<- list(
+      id = rule$id, sheet = rule$sheet, inputs = rule$inputs,
+      field = context$fields[["Observations.amount"]]$id,
+      layout = context$sheets$Observations$layout$kind)
+    NULL
+  }
+  checks <- list(rule_content_total_amount = validate,
+    check_rule_content_total_amount = check_settings)
+  plan <- read_validation_plan_from_rulesets(paths, model, checks)
+  expect_identical(checked, list(list(id = "Observations/total_amount",
+    sheet = "Observations", inputs = list(amount = "Observations.amount"),
+    field = "Observations.amount", layout = "table")))
+  expect_length(executed, 0L)
+
+  for (i in 1:2) expect_true(validate_data(plan, fixture_data(), fixture_references())$valid)
+  expect_equal(executed, list(10, 10))
+  expect_length(checked, 1L)
+
+  change_rules(business, function(document) {
+    document$stages$content[["Observations/total_amount"]]$maximum <- NULL
+    document
+  })
+  expect_error(read_validation_plan_from_rulesets(paths, model, checks),
+    paste0("Invalid settings for Observations/total_amount (check_rule_content_total_amount): ",
+      "maximum must be a finite number"), fixed = TRUE)
+  expect_length(executed, 2L)
 })
 
 test_that("business rules resolve multiple named fields to their physical coordinates", {
@@ -540,11 +696,11 @@ test_that("business rules resolve multiple named fields to their physical coordi
       list(amount = "Observations.amount", site = site)
     document
   }
-  rule_content_total_amount <- function(inputs, context, parameters) {
+  rule_content_total_amount <- function(inputs, context, settings) {
     expect_named(inputs, c("amount", "site"))
     expect_identical(inputs$amount$rows, inputs$site$rows)
     expect_identical(inputs$site$field, "Observations.site")
-    expect_equal(parameters$maximum, 10)
+    expect_equal(settings$maximum, 10)
     NULL
   }
   checks <- list(rule_content_total_amount = rule_content_total_amount)
@@ -577,7 +733,7 @@ test_that("business shortcuts preserve values and parameterless mappings", {
   examples <- c('"01"', 'false', '0', 'null', '[]', '[cm, null]', '{value: {code: x}}', '{}')
   values <- list("01", FALSE, 0L, NULL, list(), list("cm", NULL), list(code = "x"), NULL)
   seen <- NULL
-  inspect <- function(inputs, context, parameters) { seen <<- parameters; NULL }
+  inspect <- function(inputs, context, settings) { seen <<- settings; NULL }
   for (i in seq_along(examples)) {
     writeLines(c(header, "stages:", "  content:", paste0("    Observations/inspect: ", examples[[i]])), business)
     plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), list(rule_content_inspect = inspect))
@@ -628,8 +784,8 @@ test_that("structure YAML binds explicit callbacks and survives regeneration", {
   expect_identical(readLines(business), before)
   invoked <- FALSE
   checks <- list(
-    rule_structure_check_structure = function(inputs, context, parameters) create_validation_finding("Blocked"),
-    rule_content_total_amount = function(inputs, context, parameters) { invoked <<- TRUE; NULL }
+    rule_structure_check_structure = function(inputs, context, settings) create_validation_finding("Blocked"),
+    rule_content_total_amount = function(inputs, context, settings) { invoked <<- TRUE; NULL }
   )
   plan <- read_validation_plan_from_rulesets(c(paths, business), fixture_model(), checks)
   result <- validate_data(plan, fixture_data())

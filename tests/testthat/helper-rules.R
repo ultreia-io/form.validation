@@ -13,12 +13,12 @@ business_path <- function() {
     model = list(id = "fixture", version = "1"), stages = list(content = list(`Observations/total_amount` = list(severity = "warning", maximum = 10)))), path)
   path
 }
-limit_check <- function(inputs, context, parameters) {
+limit_check <- function(inputs, context, settings) {
   stopifnot(context$config$custom$caller == "test")
   values <- context$data$Observations$amount
-  bad <- which(values > parameters$maximum)
+  bad <- which(values > settings$maximum)
   if (length(bad)) do.call(rbind, lapply(bad, function(row) {
     create_validation_finding("Amount exceeds review limit", "Observations", "amount", row, 2,
-      values[[row]], parameters$maximum)
+      values[[row]], settings$maximum)
   }))
 }

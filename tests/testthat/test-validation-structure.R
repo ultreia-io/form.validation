@@ -93,7 +93,7 @@ test_that("all structure finishes before content and alone gates its execution",
 
 test_that("generated callbacks receive the target separately from the cells", {
   received <- new.env()
-  capture <- function(inputs, context, parameters) {
+  capture <- function(inputs, context, settings) {
     received[[inputs$id]] <- inputs
     NULL
   }
@@ -116,7 +116,7 @@ test_that("failed or incomplete structural execution never invokes callbacks", {
   calls <- 0L
   callback <- create_validation_rule("business/counter", function(...) { calls <<- calls + 1L; NULL })
   for (problem in c("incomplete", "failed")) {
-    local_mocked_bindings(rule_structure_sheet_present = function(inputs, context, parameters) {
+    local_mocked_bindings(rule_structure_sheet_present = function(inputs, context, settings) {
       if (inputs$target$sheet == "Cover") {
         if (problem == "incomplete") signal_validation_incomplete("Structure unavailable")
         stop("Structure failed")

@@ -117,6 +117,23 @@ test_that("loading a sequence checks its target, start and group_by in the YAML"
   }
 })
 
+test_that("a pattern with a severity still supplies the sequence filter", {
+  path <- withr::local_tempfile(fileext = ".yaml")
+  definition <- form.model::form_definition(sequence_model())
+  definition$sheets$Items$fields$item$pattern <- list(value = "^[0-9]{4}$", severity = "warning")
+  model <- form.model::as_form_model(definition)
+  write_validation_rules(model, path)
+  rules <- read_rules_yaml(path)$stages$content
+  expect_identical(rules[["Items/item/sequence"]]$value$pattern, "^[0-9]{4}$")
+
+  data <- list(Items = data.frame(batch = "A", group = "B", item = c("0001", "9", "0003")))
+  result <- validate_data(read_validation_plan_from_rulesets(path, model), data)
+  expect_identical(sequence_findings(result)$row, integer())
+  findings <- declared_findings(result)
+  expect_identical(findings$rule_id, "Items/item/pattern")
+  expect_identical(findings$severity, "warning")
+})
+
 test_that("the sequence uses the pattern saved in its own YAML settings", {
   path <- withr::local_tempfile(fileext = ".yaml")
   id <- "Items/item/sequence"
@@ -160,8 +177,8 @@ test_that("generated callbacks receive named settings directly for both plan sou
   data <- list(Items = data.frame(batch = "A", group = "B", item = "0001"))
   for (plan in list(create_validation_plan(model), read_validation_plan_from_rulesets(path, model))) {
     received <- new.env()
-    capture <- function(inputs, context, parameters) {
-      received[[inputs$id]] <- parameters
+    capture <- function(inputs, context, settings) {
+      received[[inputs$id]] <- settings
       NULL
     }
     for (i in seq_along(plan$rules)) plan$rules[[i]]$check <- capture

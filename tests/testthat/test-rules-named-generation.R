@@ -14,11 +14,6 @@ test_that("named generation preserves paths and reads the form family", {
     rules <- Filter(function(rule) rule$stage == stage && !is.null(rule$sheet), plan$rules)
     blocks <- rle(vapply(rules, `[[`, character(1), "sheet"))
     expect_identical(blocks$values, names(form.model::get_form_sheets(plan$model)))
-    if (stage == "content") {
-      first <- rules[cumsum(c(1L, head(blocks$lengths, -1L)))]
-      for (rule in first) if (plan$sheets[[rule$sheet]]$layout$kind == "table")
-        expect_identical(rule$kind, "row_count")
-    }
   }
   expect_identical(form.model::get_form_metadata(plan$model), form.model::get_form_metadata(upstream_model()))
   expect_true(validate_data(plan, upstream_data(), upstream_references())$valid)

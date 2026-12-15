@@ -11,7 +11,7 @@ test_that("group reports count repeated issues and link to the contributing form
   render <- function(workers) {
     directory <- file.path(root, paste0("workers-", workers))
     for (form in descriptors$directory) {
-      write_validation_report(report, file.path(directory, form, "index.html"))
+      write_validation_report(report, standalone = FALSE, file.path(directory, form, "index.html"))
     }
     pages <- write_aggregate_validation_reports(descriptors, directory, group_columns = "region",
       identity_columns = character(), workers = workers, notes = "Regional submissions")
@@ -41,7 +41,7 @@ test_that("aggregate generation rejects invalid saved report tables", {
   descriptors <- data.frame(directory = "survey", report = "index.html")
   report <- prepare_validation_report_data(validate_fixture(), fixture_model())
   output <- file.path(directory, "survey")
-  write_validation_report(report, file.path(output, "index.html"))
+  write_validation_report(report, standalone = FALSE, file.path(output, "index.html"))
   render <- function() write_aggregate_validation_reports(descriptors, directory, character())
   summary_path <- file.path(output, "summary.csv")
   details_path <- file.path(output, "findings.csv")
@@ -79,7 +79,7 @@ test_that("aggregate evidence retains each form's unmatched codes and unconverte
     output <- file.path(directory, form)
     report_path <- file.path(output, "index.html")
     evidence_folder <- "reference-code_lists-evidence"
-    write_validation_report(report, report_path)
+    write_validation_report(report, standalone = FALSE, report_path)
     expect_true(file.exists(file.path(output, evidence_folder, "index.html")))
     expect_match(paste(readLines(report_path), collapse = "\n"),
       paste0(evidence_folder, "/index.html"), fixed = TRUE)
@@ -87,7 +87,7 @@ test_that("aggregate evidence retains each form's unmatched codes and unconverte
     if (form == "first") {
       stale_file <- file.path(output, evidence_folder, "stale.csv")
       writeLines("stale", stale_file)
-      write_validation_report(report, report_path, overwrite = TRUE)
+      write_validation_report(report, standalone = FALSE, report_path, overwrite = TRUE)
       expect_false(file.exists(stale_file))
       expect_true(file.exists(file.path(output, evidence_folder, "index.html")))
     }
@@ -124,7 +124,7 @@ test_that("conversion reports aggregate saved evidence from an unversioned R pla
   data <- list(Values = data.frame(value = c("unknown", "unknown")))
   result <- validate_data(plan, data, source = "survey")
   report <- prepare_validation_report_data(result, model)
-  write_validation_report(report, file.path(directory, "survey", "index.html"))
+  write_validation_report(report, standalone = FALSE, file.path(directory, "survey", "index.html"))
 
   descriptors <- data.frame(directory = "survey", report = "index.html")
   pages <- write_aggregate_validation_reports(descriptors, directory, group_columns = character())

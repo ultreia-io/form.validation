@@ -216,6 +216,8 @@ validate_batch <- function(plan, resume = TRUE, workers = 1L) {
 #' @inheritParams read_validation_batch_plan
 #' @param report_filename HTML basename, ending in `.html`.
 #' @inheritParams write_validation_report
+#' @param standalone Write offline HTML pages for each workbook in `reports/`?
+#'   Defaults to FALSE. Choose the publication format separately.
 #' @param overwrite Rebuild the complete reports directory from saved results.
 #' @param workers Number of forms to render concurrently. The default is one.
 #' @param reference_context_columns Public input columns shown in evidence tables.
@@ -230,7 +232,8 @@ validate_batch <- function(plan, resume = TRUE, workers = 1L) {
 write_validation_batch_reports <- function(plan, report_filename = "index.html", overwrite = FALSE,
                                             title = "Validation report", author = NULL,
                                             stylesheet = NULL, logo = NULL, workers = 1L,
-                                            reference_context_columns = NULL) {
+                                            reference_context_columns = NULL, standalone = FALSE) {
+  check_standalone(standalone)
   if (length(workers) != 1L || !is.numeric(workers) || is.na(workers) ||
       !is.finite(workers) || workers < 1 || workers > .Machine$integer.max ||
       workers != as.integer(workers))
@@ -257,7 +260,7 @@ write_validation_batch_reports <- function(plan, report_filename = "index.html",
   outcomes <- list()
   files <- lapply(seq_len(nrow(plan$files)), function(i) plan$files[i, ])
   render <- function(file) render_batch_input_report(file, plan, validation, stage,
-    report_filename, title, author, stylesheet, logo, reference_context_columns)
+    report_filename, title, author, stylesheet, logo, reference_context_columns, standalone)
   if (workers == 1L) {
     rendered <- lapply(files, render)
   } else if (.Platform$OS.type == "windows") {
@@ -281,6 +284,7 @@ write_validation_batch_reports <- function(plan, report_filename = "index.html",
   state <- list(schema_version = 1L, plan_id = plan$id, complete = TRUE,
     validation_sha256 = form.model::compute_file_sha256(file.path(plan$directory, "validation.rds")),
     report_filename = report_filename, finished_at = batch_time(),
+    standalone = standalone, title = title, author = author, reference_context_columns = reference_context_columns,
     elapsed = proc.time()[["elapsed"]] - started, outcomes = outcomes, artifacts = artifacts)
   backup <- tempfile(".reports-previous-", tmpdir = plan$directory)
   if (dir.exists(output) && !file.rename(output, backup)) stop("Cannot replace reports directory", call. = FALSE)
@@ -300,6 +304,9 @@ write_validation_batch_reports <- function(plan, report_filename = "index.html",
 #' @inheritParams read_validation_batch_plan
 #' @param output New directory, defaulting to `publication` inside the batch.
 #' @inheritParams write_aggregate_validation_reports
+#' @param standalone Embed all data and assets in the publication's HTML pages?
+#'   Defaults to FALSE for HTTP serving. TRUE works offline at every level,
+#'   independently of the format used in `reports/`.
 #' @param comment Optional plain-text publication note for the batch catalog.
 #' @param workers Number of top-level aggregate directories to build concurrently.
 #' @return The prepared directory, invisibly. No upload is performed.
@@ -313,7 +320,8 @@ prepare_validation_batch_publication <- function(plan, output = NULL, report_fil
                                          title = "Validation reports", author = NULL,
                                          stylesheet = NULL, logo = NULL,
                                          reference_context_columns = character(), report_notes = character(),
-                                         comment = NULL, workers = 1L) {
+                                         comment = NULL, workers = 1L, standalone = FALSE) {
+  check_standalone(standalone)
   if (!is.null(comment) && (!is.character(comment) || length(comment) != 1L || is.na(comment)))
     stop("comment must be a single text value or NULL", call. = FALSE)
   if (length(workers) != 1L || !is.numeric(workers) || is.na(workers) ||
@@ -324,7 +332,7 @@ prepare_validation_batch_publication <- function(plan, output = NULL, report_fil
   check_batch_report_filename(report_filename)
   lock <- lock_validation_batch(plan)
   on.exit(unlink(lock, recursive = TRUE), add = TRUE)
-  read_batch_state(plan, "validation")
+  validation <- read_batch_state(plan, "validation")
   reports <- read_batch_state(plan, "reports")
   if (!identical(reports$validation_sha256, form.model::compute_file_sha256(file.path(plan$directory, "validation.rds"))))
     stop("Validation results changed; generate reports again", call. = FALSE)
@@ -334,7 +342,8 @@ prepare_validation_batch_publication <- function(plan, output = NULL, report_fil
   output <- file.path(normalizePath(dirname(output), mustWork = TRUE), basename(output))
   stage <- tempfile(".publication-", tmpdir = dirname(output))
   dir.create(stage)
-  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+  working <- stage
+  on.exit(unlink(working, recursive = TRUE), add = TRUE)
   # Copy one artifact into the publication stage
   # @param source Existing artifact file.
   # @param relative Destination path relative to the staging directory.
@@ -350,9 +359,20 @@ prepare_validation_batch_publication <- function(plan, output = NULL, report_fil
     source <- file.path(plan$directory, "reports", relative)
     if (!file.exists(source) || !identical(form.model::compute_file_sha256(source), reports$artifacts[[relative]]))
       stop("Report artifact is missing or changed: ", relative, call. = FALSE)
-    copy(source, relative)
+    if (!isTRUE(reports$standalone)) copy(source, relative)
   }
   files <- plan$files
+  # Offline pages have no sidecar tables. Recreate aggregation inputs from saved
+  # results without reopening the workbooks or changing the original reports.
+  if (isTRUE(reports$standalone)) {
+    for (i in seq_len(nrow(files))) {
+      rendered <- render_batch_input_report(files[i, ], plan, validation, stage,
+        reports$report_filename, reports$title, reports$author, stylesheet, logo,
+        reports$reference_context_columns)
+      if (!is.null(rendered$error)) stop(rendered$error, call. = FALSE)
+    }
+    report_files <- list.files(stage, recursive = TRUE)
+  }
   columns <- unique(c(plan$group_columns, plan$identity_columns, reference_context_columns))
   if (!all(columns %in% names(files))) stop("Missing publication metadata columns", call. = FALSE)
   descriptors <- data.frame(directory = files$relative, report = rep(reports$report_filename, nrow(files)))
@@ -371,7 +391,7 @@ prepare_validation_batch_publication <- function(plan, output = NULL, report_fil
         current_label = evidence_labels[[kind]], parent_filename = reports$report_filename)
     }
   }
-  for (name in c("validation.log", "report.log")) copy(file.path(plan$directory, name), file.path("logs", name))
+  if (!standalone) for (name in c("validation.log", "report.log")) copy(file.path(plan$directory, name), file.path("logs", name))
   message(sprintf("Publication copy and navigation: %.1fs", proc.time()[["elapsed"]] - phase_started))
   phase_started <- proc.time()[["elapsed"]]
   pages <- write_aggregate_validation_reports(descriptors, stage,
@@ -417,6 +437,13 @@ prepare_validation_batch_publication <- function(plan, output = NULL, report_fil
   }
   # Prepared evidence is needed while aggregating, but never by report readers.
   unlink(file.path(stage, report_files[basename(report_files) == "evidence.json"]))
+  if (standalone) {
+    # Embed only after all links and source tables have been verified.
+    offline <- tempfile(".offline-", tmpdir = dirname(output))
+    on.exit(unlink(offline, recursive = TRUE), add = TRUE)
+    write_standalone_pages(stage, offline, overwrite = FALSE)
+    stage <- offline
+  }
   files <- sort(list.files(stage, recursive = TRUE, full.names = FALSE, all.files = TRUE, no.. = TRUE))
   manifest <- list(batch = basename(plan$directory), report_filename = report_filename,
     individual_reports = nrow(descriptors), aggregate_reports = length(pages), aggregate_pages = as.list(pages),

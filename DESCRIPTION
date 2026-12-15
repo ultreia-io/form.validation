@@ -18,7 +18,7 @@ BugReports: https://github.com/ultreia-io/form.validation/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports: cellranger, digest, jsonlite, form.model (>= 0.14.0), parallel, readxl,
-    tools, yaml (>= 2.3.10)
+    tools, yaml (>= 2.3.10), zip
 Suggests: knitr, openxlsx,
     rmarkdown, servr, testthat (>= 3.2.0), withr
 Remotes: ultreia-io/form.model@*release

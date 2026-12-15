@@ -16,7 +16,8 @@ window.ValidationReportUI = (() => {
         }
       };
       worker.onerror = () => { worker.terminate(); reject(new Error(`Cannot read ${path}`)); };
-      worker.postMessage({url: new URL(path, document.baseURI).href});
+      const embedded = document.querySelector(`a[download="${path}"]`);
+      worker.postMessage({url: embedded ? embedded.href : new URL(path, document.baseURI).href});
     });
   }
   function feedback(container) {

@@ -249,10 +249,11 @@ validate_batch_socket_input <- function(file, bundle, plan) {
 #' @param report_filename HTML basename.
 #' @param title,author,stylesheet,logo Report presentation options.
 #' @param reference_context_columns Public input columns shown in evidence tables.
+#' @param standalone Embed the assets and downloads in each HTML page.
 #' @return Status and elapsed rendering time, or an error message.
 #' @keywords internal
 render_batch_input_report <- function(file, plan, validation, stage, report_filename,
-                                      title, author, stylesheet, logo, reference_context_columns) {
+                                      title, author, stylesheet, logo, reference_context_columns, standalone = FALSE) {
   started <- proc.time()[["elapsed"]]
   tryCatch({
     outcome <- validation$outcomes[[file$relative]]
@@ -271,7 +272,7 @@ render_batch_input_report <- function(file, plan, validation, stage, report_file
     write_validation_report(report, file.path(stage, file$relative, report_filename),
       title = if ("title" %in% names(file)) file$title else paste(title, "-", file$relative),
       author = author, assets_directory = paste0(strrep("../", depth), "report-assets"),
-      stylesheet = stylesheet, logo = logo)
+      stylesheet = stylesheet, logo = logo, standalone = standalone)
     list(status = saved$result$status, elapsed = proc.time()[["elapsed"]] - started)
   }, error = function(error) list(error = conditionMessage(error)))
 }

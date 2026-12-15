@@ -135,6 +135,8 @@ copy_report_assets <- function(sources, directory) {
   if (any(!file.exists(sources))) stop("Report asset does not exist", call. = FALSE)
   if (!dir.exists(directory) && !dir.create(directory, recursive = TRUE) && !dir.exists(directory))
     stop("Cannot create report asset directory", call. = FALSE)
+  # Resolve parent segments before appending filenames to avoid long Windows paths.
+  directory <- normalizePath(directory, winslash = "/", mustWork = TRUE)
   hashes <- unname(tools::md5sum(sources))
   filenames <- stats::setNames(paste0("report-", hashes, ".", tools::file_ext(sources)), names(sources))
   for (i in seq_along(sources)) {
@@ -154,4 +156,48 @@ copy_report_assets <- function(sources, directory) {
     }
   }
   filenames
+}
+
+# Encode bytes without interpreting workbook values as HTML or JavaScript.
+report_data_uri <- function(path) {
+  extension <- tolower(tools::file_ext(path))
+  mime <- switch(extension, css = "text/css", js = "text/javascript", csv = "text/csv",
+    png = "image/png", jpg = , jpeg = "image/jpeg", svg = "image/svg+xml",
+    gif = "image/gif", webp = "image/webp", "application/octet-stream")
+  bytes <- readBin(path, "raw", n = file.size(path))
+  paste0("data:", mime, ";base64,", gsub("\n", "", jsonlite::base64_enc(bytes), fixed = TRUE))
+}
+
+# Keep relative page links intact. Each CSV download also supplies the interactive table.
+write_standalone_pages <- function(staging, output, overwrite) {
+  pages <- list.files(staging, pattern = "[.]html?$", recursive = TRUE, ignore.case = TRUE)
+  if (!overwrite && any(file.exists(file.path(output, pages))))
+    stop("Report already exists; use overwrite = TRUE", call. = FALSE)
+  assets <- list.files(file.path(staging, "report-assets"))
+  embedded <- vapply(file.path(staging, "report-assets", assets), report_data_uri, character(1))
+  for (page in pages) {
+    folder <- dirname(page)
+    html <- readLines(file.path(staging, page), encoding = "UTF-8")
+    depth <- length(strsplit(page, "/", fixed = TRUE)[[1L]]) - 1L
+    prefix <- paste0(strrep("../", depth), "report-assets/")
+    for (i in seq_along(assets)) {
+      html <- gsub(paste0('="', prefix, assets[i], '"'), paste0('="', embedded[i], '"'),
+        html, fixed = TRUE)
+    }
+    page_directory <- file.path(staging, folder)
+    for (csv in list.files(page_directory, pattern = "[.]csv$")) {
+      uri <- report_data_uri(file.path(page_directory, csv))
+      html <- sub(paste0('href="', csv, '" download'),
+        paste0('href="', uri, '" download="', csv, '"'), html, fixed = TRUE)
+    }
+    destination <- file.path(output, page)
+    dir.create(dirname(destination), recursive = TRUE, showWarnings = FALSE)
+    writeLines(html, destination, useBytes = TRUE)
+  }
+}
+
+
+check_standalone <- function(standalone) {
+  if (!is.logical(standalone) || length(standalone) != 1L || is.na(standalone))
+    stop("standalone must be TRUE or FALSE", call. = FALSE)
 }

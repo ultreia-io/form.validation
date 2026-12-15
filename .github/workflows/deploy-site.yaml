@@ -1,20 +1,6 @@
 name: Deploy Site
 
 on:
-  workflow_call:
-    inputs:
-      ref:
-        description: Released commit to document
-        required: true
-        type: string
-      artifact-id:
-        description: ID of the published release archive artifact
-        required: true
-        type: string
-      artifact-run-id:
-        description: Run that saved the published release archive
-        required: true
-        type: string
   workflow_dispatch:
 
 permissions:
@@ -23,13 +9,13 @@ permissions:
 
 concurrency:
   # An ignored manual run must not cancel an active deployment.
-  group: ${{ (github.ref == 'refs/heads/develop' || inputs.artifact-id != '') && 'github-pages' || github.run_id }}
+  group: ${{ (github.ref == 'refs/heads/develop' || github.ref_type == 'tag') && 'github-pages' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   source:
     name: Source archive
-    if: inputs.artifact-id == '' && github.ref == 'refs/heads/develop'
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -38,7 +24,6 @@ jobs:
       group: checked-package-${{ github.sha }}
       queue: max
     outputs:
-      commit: ${{ github.sha }}
       artifact-id: ${{ steps.archive.outputs.artifact-id }}
       artifact-run-id: ${{ steps.archive.outputs.artifact-run-id }}
     steps:
@@ -60,7 +45,7 @@ jobs:
 
   build:
     needs: source
-    if: ${{ !cancelled() && (inputs.artifact-id != '' || needs.source.result == 'success') }}
+    if: ${{ !cancelled() && (github.ref_type == 'tag' || needs.source.result == 'success') }}
     runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ github.token }}
@@ -68,14 +53,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Download the checked archive
-        uses: ./.github/actions/prepare-r-source
+      - name: Download checked-package from Linux R-release
+        if: github.ref_type == 'branch'
+        uses: actions/download-artifact@v8.0.2
         with:
-          artifact-id: ${{ inputs.artifact-id || needs.source.outputs.artifact-id || 'missing-source-artifact' }}
-          artifact-run-id: ${{ inputs.artifact-run-id || needs.source.outputs.artifact-run-id || 'missing-source-run' }}
+          artifact-ids: ${{ needs.source.outputs.artifact-id }}
+          run-id: ${{ needs.source.outputs.artifact-run-id }}
+          github-token: ${{ github.token }}
+          path: build
+
+      - name: Download the published R package
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          package=$(awk '$1 == "Package:" { print $2; exit }' DESCRIPTION)
+          gh release download "$RELEASE_TAG" --pattern "${package}_${RELEASE_TAG}.tar.gz" --dir build
 
       - name: Setup
         uses: ./.github/actions/setup-r

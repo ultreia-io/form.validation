@@ -26,8 +26,6 @@ jobs:
     outputs:
       commit: ${{ github.event.pull_request.merge_commit_sha }}
       tag: ${{ steps.candidate.outputs.tag }}
-      artifact-id: ${{ steps.source.outputs.artifact-id }}
-      artifact-run-id: ${{ steps.source.outputs.run-id }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -242,16 +240,24 @@ jobs:
           gh release upload "$RELEASE_TAG" CRAN-SUBMITTED.txt
           echo "Submitted to CRAN. Confirm the email sent to the package maintainer." >> "$GITHUB_STEP_SUMMARY"
 
-  # Deploy documentation from the same commit once the GitHub release is available.
   website:
+    name: Deploy Site
     needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: read
       actions: write
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/deploy-site.yaml
-    with:
-      ref: ${{ needs.publish.outputs.commit }}
-      artifact-id: ${{ needs.publish.outputs.artifact-id }}
-      artifact-run-id: ${{ needs.publish.outputs.artifact-run-id }}
+      checks: read
+      contents: read
+    steps:
+      - name: Start Deploy Site on the release tag and wait for it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          run_id=$(gh api --method POST "repos/$GH_REPO/actions/workflows/deploy-site.yaml/dispatches" \
+            -H 'X-GitHub-Api-Version: 2026-03-10' -f ref="$RELEASE_TAG" --jq '.workflow_run_id')
+          [[ "$run_id" =~ ^[0-9]+$ ]] || { echo "::error::Missing Deploy Site run ID"; exit 1; }
+          echo "Deploy Site: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id"
+          gh run watch "$run_id" --interval 15 --exit-status

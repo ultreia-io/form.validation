@@ -5,7 +5,6 @@ on:
     branches:
       - develop
       - 'feature/**'
-  pull_request:
   workflow_dispatch:
   workflow_call:
     outputs:
@@ -22,11 +21,6 @@ permissions:
 jobs:
   check:
     name: R-CMD-check (Linux R-release)
-    # Release - Start already checked this internal release candidate.
-    if: >-
-      github.event_name != 'pull_request' ||
-      !(github.event.pull_request.head.repo.full_name == github.repository &&
-        github.base_ref == 'main' && startsWith(github.head_ref, 'release/'))
     runs-on: ubuntu-latest
     outputs:
       artifact-id: ${{ steps.archive.outputs.artifact-id }}

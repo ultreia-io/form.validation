@@ -17,7 +17,7 @@ validation_report <- prepare_validation_report_data(validation_result, form_mode
 # Write the prepared results to the output directory.
 write_validation_results_csv(validation_report, "report")
 # Write the prepared results to the output directory.
-write_validation_report(validation_report, "report/index.html")
+write_validation_report(validation_report, "report/index.html", standalone = FALSE)
 ```
 
 The `report` directory contains the HTML page, CSV downloads and supporting assets.
@@ -50,9 +50,39 @@ writing a batch plan to omit the counts.
 
 ## Share or refresh the report
 
-Publish the entire `report` directory, keeping its files and subdirectories together.
+Individual reports are standalone by default. To share one workbook offline, write a separate copy from the prepared report.
 
-To regenerate an existing report, pass `overwrite = TRUE` to both writing functions.
+```r
+write_validation_report(
+  report = validation_report,
+  path = "offline/index.html",
+  standalone = TRUE
+)
+```
+
+Send the entire `offline/` folder, including the evidence subdirectories. Each HTML page contains its own styles, scripts and CSV downloads. Open `index.html` directly in a browser.
+
+For the HTTP report, publish the entire `report/` directory, keeping its files and subdirectories together.
+
+For a batch, both `write_validation_batch_reports()` and `prepare_validation_batch_publication()` default to `standalone = FALSE`. Set it to `TRUE` on the first call for offline workbook reports or on the second for a complete offline publication. Each choice is independent.
+
+To send a single ZIP file, choose the prepared report or the batch plan. For a batch, write the workbook reports first.
+
+```r
+write_validation_report_zip(
+  report = validation_report,
+  path = "report.zip"
+)
+```
+
+```r
+write_validation_batch_publication_zip(
+  plan = batch_plan,
+  path = "publication.zip"
+)
+```
+
+Extract the entire ZIP and open `report/index.html` or `publication/index.html`. Both ZIP functions create offline pages and include the CSV downloads. Pass `overwrite = TRUE` to replace an existing ZIP.
 
 ```{r resource-links-1, echo=FALSE, results="asis"}
 # Use relative website links and installed resources in the package guide.
@@ -92,6 +122,6 @@ Saved results without lookup metadata use the model supplied to `prepare_validat
 Reference evidence also requires the snapshot provenance retained in the validation result.
 For saved results without it, pass `reference_provenance` to `prepare_validation_report_data()`.
 
-The report writes prepared evidence to `evidence.json` alongside its CSV files.
+The HTTP report writes prepared evidence to `evidence.json` alongside its CSV files.
 Keep this file locally for aggregation: aggregates reuse it without extracting evidence again from findings.
 The publication builder removes it from the served copy. Regenerate older reports before aggregating them.

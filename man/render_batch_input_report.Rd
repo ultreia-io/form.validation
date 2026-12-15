@@ -14,7 +14,8 @@ render_batch_input_report(
   author,
   stylesheet,
   logo,
-  reference_context_columns
+  reference_context_columns,
+  standalone = FALSE
 )
 }
 \arguments{
@@ -31,6 +32,8 @@ render_batch_input_report(
 \item{title, author, stylesheet, logo}{Report presentation options.}
 
 \item{reference_context_columns}{Public input columns shown in evidence tables.}
+
+\item{standalone}{Embed the assets and downloads in each HTML page.}
 }
 \value{
 Status and elapsed rendering time, or an error message.

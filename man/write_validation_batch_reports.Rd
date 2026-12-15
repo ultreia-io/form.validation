@@ -13,7 +13,8 @@ write_validation_batch_reports(
   stylesheet = NULL,
   logo = NULL,
   workers = 1L,
-  reference_context_columns = NULL
+  reference_context_columns = NULL,
+  standalone = FALSE
 )
 }
 \arguments{
@@ -35,6 +36,9 @@ write_validation_batch_reports(
 
 \item{reference_context_columns}{Public input columns shown in evidence tables.
 Defaults to the batch grouping and identity columns.}
+
+\item{standalone}{Write offline HTML pages for each workbook in \verb{reports/}?
+Defaults to FALSE. Choose the publication format separately.}
 }
 \value{
 The reports directory, invisibly.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/report-api.R
 \name{write_validation_report}
 \alias{write_validation_report}
-\title{Write a CSV-backed HTML validation report}
+\title{Write an individual HTML validation report}
 \usage{
 write_validation_report(
   report,
@@ -13,7 +13,8 @@ write_validation_report(
   assets_directory = "report-assets",
   stylesheet = NULL,
   logo = NULL,
-  parent_report = NULL
+  parent_report = NULL,
+  standalone = TRUE
 )
 }
 \arguments{
@@ -35,20 +36,25 @@ Use a shared relative path for a collection of reports.}
 \item{logo}{Optional path to a report logo image.}
 
 \item{parent_report}{Optional URL of the parent aggregate report; NULL omits navigation.}
+
+\item{standalone}{Embed assets and CSV downloads in each HTML page of an
+individual report? Open the main page directly and keep its evidence
+subdirectories alongside it. Use a separate folder for each workbook.
+This mode ignores \code{assets_directory} and requires \code{parent_report = NULL}.}
 }
 \value{
 The normalized HTML path, invisibly.
 }
 \description{
-Write an HTML overview with counts and load adjacent findings.csv for tables.
-Use \code{\link[=preview_validation_report]{preview_validation_report()}} to open the output locally.
+Open the HTML pages directly in a browser. For large reports, set
+\code{standalone = FALSE} and serve the files with \code{\link[=preview_validation_report]{preview_validation_report()}}.
 }
 \details{
-Creates CSV files if absent. Existing CSV files must match the prepared
+With \code{standalone = FALSE}, creates CSV files if absent. Existing CSV files must match the prepared
 report, unless overwrite is TRUE. JavaScript and CSS are local external files;
 no rendering packages, Pandoc, CDN, or embedded validation data are required.
 Also writes reusable \code{evidence.json} and nonempty evidence report directories.
 Zero-count evidence cards remain visible without links.
 Publish the complete output directory and its assets together. Opening
-the HTML directly through file:// is not supported.
+the HTML directly through file:// requires \code{standalone = TRUE}.
 }

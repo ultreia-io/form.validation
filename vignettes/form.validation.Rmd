@@ -166,7 +166,7 @@ validation_report <- prepare_validation_report_data(validation_result, form_mode
 # Write the prepared results to the output directory.
 write_validation_results_csv(validation_report, output)
 # Write the prepared results to the output directory.
-write_validation_report(validation_report, file.path(output, "report.html"))
+write_validation_report(validation_report, file.path(output, "report.html"), standalone = FALSE)
 ```
 
 `summary.csv` records status and counts. `findings.csv` records problems and their locations.

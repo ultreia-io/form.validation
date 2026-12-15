@@ -10,9 +10,9 @@ reference:
   - title: YAML rules and CSV results
     contents: [write_named_validation_rules, load_named_validation_plan, read_validation_schema, write_validation_rules, read_validation_plan_from_rulesets, write_validation_results_csv]
   - title: Reports
-    contents: [prepare_validation_report_data, write_validation_report, preview_validation_report]
+    contents: [prepare_validation_report_data, write_validation_report, write_validation_report_zip, preview_validation_report]
   - title: Batch workflow
-    contents: [write_validation_batch_plan, read_validation_batch_plan, validate_workbook, validate_batch, write_validation_batch_reports, prepare_validation_batch_publication, write_aggregate_validation_reports]
+    contents: [write_validation_batch_plan, read_validation_batch_plan, validate_workbook, validate_batch, write_validation_batch_reports, prepare_validation_batch_publication, write_validation_batch_publication_zip, write_aggregate_validation_reports]
   - title: Reference matching
     contents: [prepare_validation_lookups]
   - title: Custom rules

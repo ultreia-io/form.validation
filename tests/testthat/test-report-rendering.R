@@ -54,7 +54,7 @@ test_that("HTML reports link local CSV and assets and escape page metadata", {
     "<script>alert(1)</script>", "Observations", "Observations.id", 1, 1, "001"), "warning")
   report <- prepare_validation_report_data(validate_fixture(rules = list(rule)), fixture_model())
   path <- file.path(directory, "report.html")
-  write_validation_report(report, path, title = "<Title & review>", author = 'A "quoted" author')
+  write_validation_report(report, standalone = FALSE, path, title = "<Title & review>", author = 'A "quoted" author')
   html <- paste(readLines(path, warn = FALSE), collapse = "\n")
   expect_match(html, "&lt;Title &amp; review&gt;", fixed = TRUE)
   expect_match(html, "A &quot;quoted&quot; author", fixed = TRUE)
@@ -68,7 +68,7 @@ test_that("HTML reports link local CSV and assets and escape page metadata", {
   details <- details[details$rule_id == "review/text", ]
   expect_identical(details$message, "<script>alert(1)</script>")
   expect_identical(details$value, "001")
-  expect_error(write_validation_report(report, path), "already exists")
+  expect_error(write_validation_report(report, standalone = FALSE, path), "already exists")
 })
 
 test_that("summary grouping retains stage and messages include fixed-cell defects", {
@@ -94,7 +94,7 @@ test_that("individual and aggregate reports retain informational counts and card
   report <- prepare_validation_report_data(validate_fixture(), fixture_model())
   expect_identical(report$summary$infos, 1L)
   expect_identical(report$sheets[[1]]$infos, 1L)
-  single <- write_validation_report(report, file.path(directory, "form", "index.html"))
+  single <- write_validation_report(report, standalone = FALSE, file.path(directory, "form", "index.html"))
   write_aggregate_validation_reports(data.frame(directory = "form", report = "index.html"),
     directory, group_columns = character())
   aggregate_html <- paste(readLines(file.path(directory, "index.html")), collapse = "\n")
@@ -125,14 +125,76 @@ test_that("HTML generation reuses matching CSVs and protects edited results", {
   report <- prepare_validation_report_data(validate_fixture(), fixture_model())
   paths <- write_validation_results_csv(report, directory)
   index <- file.path(directory, "index.html")
-  write_validation_report(report, index)
+  write_validation_report(report, standalone = FALSE, index)
   expect_true(file.exists(index))
 
   writeLines("edited summary", paths[["summary"]])
   second <- file.path(directory, "second.html")
-  expect_error(write_validation_report(report, second), "Existing CSV files differ")
+  expect_error(write_validation_report(report, standalone = FALSE, second), "Existing CSV files differ")
   expect_identical(readLines(paths[["summary"]]), "edited summary")
   expect_false(file.exists(second))
-  write_validation_report(report, index, overwrite = TRUE)
+  write_validation_report(report, standalone = FALSE, index, overwrite = TRUE)
   expect_identical(utils::read.csv(paths[["summary"]], fileEncoding = "UTF-8-BOM")$status, "valid")
+})
+
+test_that("deep evidence pages use short filesystem paths for shared assets", {
+  root <- withr::local_tempdir()
+  folder <- file.path(root, "2024", "country", "LL", "v3.3.0",
+    paste0(strrep("w", max(1L, 145L - nchar(root))), ".xlsx"), "reference-registries-evidence")
+  dir.create(folder, recursive = TRUE)
+  assets <- file.path(folder, strrep("../", 6), "report-assets")
+  source <- file.path(root, "style.css")
+  writeLines("body {}", source)
+
+  # Simulate a Windows rename subject to MAX_PATH on every test platform.
+  copy_assets <- copy_report_assets
+  environment(copy_assets) <- list2env(list(file.rename = function(from, to) {
+    if (nchar(to) >= 260L) return(FALSE)
+    base::file.rename(from, to)
+  }), parent = environment(copy_assets))
+  filename <- copy_assets(c(style = source), assets)
+  expect_equal(readLines(file.path(root, "report-assets", filename)), "body {}")
+})
+
+test_that("standalone reports embed the original CSV bytes and all local assets", {
+  root <- withr::local_tempdir()
+  report <- prepare_validation_report_data(validate_fixture(), fixture_model())
+  csv <- write_validation_results_csv(report, file.path(root, "standard"))
+  folder <- file.path(root, "offline")
+  path <- file.path(folder, "index.html")
+  expect_error(write_validation_report(report, path, standalone = NA), "standalone")
+  expect_error(write_validation_report(report, path, standalone = TRUE,
+    parent_report = "parent.html"), "parent report")
+  write_validation_report(report, path)
+  expect_identical(list.files(folder, recursive = TRUE), "index.html")
+  page <- readLines(path, encoding = "UTF-8")
+  expect_true(any(startsWith(trimws(page), '<script defer src="data:text/javascript;base64,')))
+  expect_true(any(grepl('href="data:text/css;base64,', page, fixed = TRUE)))
+  expect_false(any(grepl("report-assets/", page, fixed = TRUE)))
+  for (file in csv) {
+    link <- page[grepl(paste0('download="', basename(file), '"'), page, fixed = TRUE)]
+    encoded <- sub('".*', '', sub('.*base64,', '', link))
+    expect_identical(jsonlite::base64_dec(encoded), readBin(file, "raw", file.size(file)))
+  }
+  expect_error(write_validation_report(report, path, standalone = TRUE), "already exists")
+  write_validation_report(report, path, standalone = TRUE, overwrite = TRUE)
+})
+
+test_that("a report ZIP is self-contained and protects existing files", {
+  root <- withr::local_tempdir()
+  report <- prepare_validation_report_data(validate_fixture(), fixture_model())
+  path <- file.path(root, "nested", "result.zip")
+  expect_error(write_validation_report_zip(report, root), "zip file")
+  expect_error(write_validation_report_zip(report, path, NA), "overwrite")
+  saved <- write_validation_report_zip(report, path)
+  expect_identical(saved, normalizePath(path))
+  expect_error(write_validation_report_zip(report, path), "already exists")
+  write_validation_report_zip(report, path, overwrite = TRUE, title = "New title")
+  pages <- utils::unzip(path, list = TRUE)$Name
+  expect_true("report/index.html" %in% pages)
+  expect_true(all(startsWith(pages, "report/") & endsWith(pages, ".html")))
+  utils::unzip(path, exdir = root)
+  html <- readLines(file.path(root, "report", "index.html"))
+  expect_true(any(grepl("New title", html, fixed = TRUE)))
+  expect_true(any(grepl("data:text/csv;base64,", html, fixed = TRUE)))
 })

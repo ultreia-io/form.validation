@@ -15,7 +15,8 @@ prepare_validation_batch_publication(
   reference_context_columns = character(),
   report_notes = character(),
   comment = NULL,
-  workers = 1L
+  workers = 1L,
+  standalone = FALSE
 )
 }
 \arguments{
@@ -41,6 +42,10 @@ findings card on every aggregate page. Text is HTML-escaped.}
 \item{comment}{Optional plain-text publication note for the batch catalog.}
 
 \item{workers}{Number of top-level aggregate directories to build concurrently.}
+
+\item{standalone}{Embed all data and assets in the publication's HTML pages?
+Defaults to FALSE for HTTP serving. TRUE works offline at every level,
+independently of the format used in \verb{reports/}.}
 }
 \value{
 The prepared directory, invisibly. No upload is performed.

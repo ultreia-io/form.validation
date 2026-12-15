@@ -1,3 +1,11 @@
+# form.validation 0.14.0
+
+* [feature] Save offline HTML reports with `write_validation_report_zip()` and `write_validation_batch_publication_zip()`.
+* [feature] Open individual HTML reports offline by default. Use `standalone = FALSE` for HTTP serving.
+* [feature] Enable offline workbook reports and complete batch publications independently with `standalone = TRUE`.
+* [feature] Highlight the local report URL in the R console when starting a preview.
+* [fix] Resolve relative paths before writing shared report assets to avoid Windows path length errors in nested batch reports.
+
 # form.validation 0.13.0
 
 * [feature] Use catalogue IDs in reference evidence folder names.

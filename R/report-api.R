@@ -232,16 +232,23 @@ preview_validation_report <- function(path, browser = interactive()) {
 
   report_path <- normalizePath(path, winslash = "/", mustWork = TRUE)
   report_url <- utils::URLencode(basename(report_path), reserved = TRUE, repeated = TRUE)
-  invisible(servr::httd(dir = dirname(report_path), initpath = report_url,
-    host = "127.0.0.1", daemon = TRUE, browser = browser))
+  preview <- servr::httd(dir = dirname(report_path), initpath = report_url,
+    host = "127.0.0.1", daemon = TRUE, browser = browser, verbose = FALSE)
+  border <- strrep("=", 64L)
+  message("\n", border, "\n",
+    "  VALIDATION REPORT PREVIEW\n\n",
+    "  ", preview$url, "\n\n",
+    "  Keep this R session open while browsing.\n",
+    border, "\n")
+  invisible(preview)
 }
 
 # Individual reports ---------------------------------------------------------
 
-#' Write a CSV-backed HTML validation report
+#' Write an individual HTML validation report
 #'
-#' Write an HTML overview with counts and load adjacent findings.csv for tables.
-#' Use [preview_validation_report()] to open the output locally.
+#' Open the HTML pages directly in a browser. For large reports, set
+#' `standalone = FALSE` and serve the files with [preview_validation_report()].
 #' @param report Prepared data from [`prepare_validation_report_data()`][form.validation::prepare_validation_report_data].
 #' @param path Destination HTML filename.
 #' @param title Report title.
@@ -252,18 +259,23 @@ preview_validation_report <- function(path, browser = interactive()) {
 #' @param stylesheet Optional path to an additional CSS file overriding the default style.
 #' @param logo Optional path to a report logo image.
 #' @param parent_report Optional URL of the parent aggregate report; NULL omits navigation.
+#' @param standalone Embed assets and CSV downloads in each HTML page of an
+#'   individual report? Open the main page directly and keep its evidence
+#'   subdirectories alongside it. Use a separate folder for each workbook.
+#'   This mode ignores `assets_directory` and requires `parent_report = NULL`.
 #' @return The normalized HTML path, invisibly.
-#' @details Creates CSV files if absent. Existing CSV files must match the prepared
+#' @details With `standalone = FALSE`, creates CSV files if absent. Existing CSV files must match the prepared
 #'   report, unless overwrite is TRUE. JavaScript and CSS are local external files;
 #'   no rendering packages, Pandoc, CDN, or embedded validation data are required.
 #'   Also writes reusable `evidence.json` and nonempty evidence report directories.
 #'   Zero-count evidence cards remain visible without links.
 #'   Publish the complete output directory and its assets together. Opening
-#'   the HTML directly through file:// is not supported.
+#'   the HTML directly through file:// requires `standalone = TRUE`.
 #' @export
 write_validation_report <- function(report, path, title = "Validation report", author = NULL,
                                     overwrite = FALSE, assets_directory = "report-assets",
-                                    stylesheet = NULL, logo = NULL, parent_report = NULL) {
+                                    stylesheet = NULL, logo = NULL, parent_report = NULL,
+                                    standalone = TRUE) {
   if (!inherits(report, "validation_report")) stop("report must come from prepare_validation_report_data()", call. = FALSE)
   notes <- report$metadata$report_notes
   if (!is.null(notes) && (!is.character(notes) || anyNA(notes)))
@@ -280,6 +292,16 @@ write_validation_report <- function(report, path, title = "Validation report", a
   }
   if (dir.exists(path)) stop("Report path is a directory", call. = FALSE)
   if (file.exists(path) && !overwrite) stop("Report already exists; use overwrite = TRUE", call. = FALSE)
+  check_standalone(standalone)
+  if (standalone) {
+    if (!is.null(parent_report)) stop("Standalone reports cannot have a parent report.", call. = FALSE)
+    # Use the same renderer, but keep intermediate assets and CSVs out of the destination.
+    output <- dirname(path)
+    staging <- tempfile("individual-")
+    on.exit(unlink(staging, recursive = TRUE), add = TRUE)
+    path <- file.path(staging, basename(path))
+    assets_directory <- "report-assets"
+  }
   directory <- dirname(path)
   if (!dir.exists(directory) && !dir.create(directory, recursive = TRUE)) {
     stop("Cannot create report directory: ", directory, call. = FALSE)
@@ -332,6 +354,10 @@ write_validation_report <- function(report, path, title = "Validation report", a
     report_notes = notes)))
   html <- sub("<!-- evidence-cards -->", paste(render_evidence_cards(evidence), collapse = "\n"), html, fixed = TRUE)
   writeLines(html, path, useBytes = TRUE)
+  if (standalone) {
+    write_standalone_pages(staging, output, overwrite)
+    path <- file.path(output, basename(path))
+  }
   invisible(normalizePath(path, mustWork = TRUE))
 }
 
@@ -365,7 +391,8 @@ write_validation_report <- function(report, path, title = "Validation report", a
 #'   issues.csv and execution.csv and an HTML overview. Validation findings and
 #'   execution problems remain separate. Grouped findings show occurrences and
 #'   affected files; their identity includes model/rules versions and caller metadata.
-#'   Individual reports and prepared `evidence.json` must already exist below
+#'   Generate individual reports with `standalone = FALSE` first. Their CSV files
+#'   and prepared `evidence.json` must already exist below
 #'   directory, at descriptor paths. Evidence is reused, never extracted from CSV.
 #'   No input workbook is read, copied or revalidated. Existing outputs are refused.
 #' @export

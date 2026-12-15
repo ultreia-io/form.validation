@@ -205,3 +205,43 @@ test_that("publication rejects altered reports and stale validation results", {
                "Validation results changed")
   expect_false(file.exists(other))
 })
+
+test_that("workbook and publication formats are independent", {
+  root <- withr::local_tempdir()
+  plan <- batch_guard_plan(root)
+  validate_batch(plan)
+  expect_error(write_validation_batch_reports(plan, standalone = NA), "standalone")
+  expect_error(prepare_validation_batch_publication(plan, standalone = 1), "standalone")
+  for (offline in c(FALSE, TRUE)) {
+    dir <- write_validation_batch_reports(plan, standalone = offline, overwrite = TRUE)
+    expect_identical(all(endsWith(list.files(dir, recursive = TRUE), ".html")), offline)
+    for (publish_offline in c(FALSE, TRUE)) {
+      output <- file.path(root, paste("publication", offline, publish_offline))
+      prepare_validation_batch_publication(plan, output, standalone = publish_offline)
+      files <- list.files(output, recursive = TRUE)
+      expect_true("index.html" %in% files)
+      expect_identical(all(endsWith(files, ".html")), publish_offline)
+      page <- readLines(file.path(output, "index.html"))
+      expect_identical(any(grepl('download="files.csv"', page, fixed = TRUE)), publish_offline)
+      expect_identical(any(grepl("report-assets/", page, fixed = TRUE)), !publish_offline)
+    }
+  }
+})
+
+test_that("a publication ZIP includes only linked offline pages from saved reports", {
+  root <- withr::local_tempdir()
+  plan <- batch_guard_plan(root)
+  validate_batch(plan)
+  reports <- write_validation_batch_reports(plan)
+  before <- list.files(reports, recursive = TRUE)
+  path <- write_validation_batch_publication_zip(plan, file.path(root, "review.zip"))
+  pages <- utils::unzip(path, list = TRUE)$Name
+  expect_true("publication/index.html" %in% pages)
+  expect_true(any(grepl("^publication/.+/index.html$", pages)))
+  expect_true(all(startsWith(pages, "publication/") & endsWith(pages, ".html")))
+  expect_identical(list.files(reports, recursive = TRUE), before)
+  utils::unzip(path, exdir = root)
+  html <- readLines(file.path(root, "publication", "index.html"))
+  expect_true(any(grepl('download="files.csv"', html, fixed = TRUE)))
+  expect_false(any(grepl("report-assets/", html, fixed = TRUE)))
+})

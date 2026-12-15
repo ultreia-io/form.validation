@@ -36,7 +36,7 @@ CRAN submission.
 
 Linux R-release builds the R source package, runs `R CMD check --as-cran` on it (including the PDF manual) and uploads the checked `.tar.gz` as the `checked-package` artifact. When it measures test coverage, it also uploads `coverage.xml` as a separate `coverage` artifact.
 
-- **When does the check run?** It runs automatically on pushes to `develop` or `feature/**` and on pull requests, except those from an internal `release/*` branch to `main`. You can also start it manually, and another workflow can request it.
+- **When does the check run?** It runs automatically on pushes to `develop` or `feature/**`. You can also start it manually, and another workflow can request it.
 - **When is coverage measured?** On a push to `develop` or a manual run targeting `develop`. In both cases, the workflow sends the report to Codecov.
 
 ## Running a single platform check
@@ -75,7 +75,8 @@ Check the package on different platforms. The following jobs run in parallel:
 
 Publish the package documentation to GitHub Pages.
 
-- **Find `checked-package`.** A manual run uses the same [package selection](#running-a-single-platform-check) as the platform checks. For a release, **Release - Finish** supplies the artifact directly.
+- **On `develop`**, use the same [package selection](#running-a-single-platform-check) as the platform checks to get `checked-package`.
+- **On a release tag**, download `<package>_<version>.tar.gz` from the GitHub release. The `github-pages` environment must allow version tags.
 - **Build the site.** Install the checked package and render its documentation with pkgdown.
 - **Deploy.** Upload the built site to GitHub Pages.
 
@@ -96,7 +97,7 @@ Publish the checked package when its release pull request is merged into `main`.
 - **Download `checked-package`.** Use the artifact ID recorded in `release-source.json`. If the artifact has expired, publication stops.
 - **Report coverage on `main`.** Use the `coverage` artifact from the same Linux run, or measure coverage on the merged sources if the report is unavailable. Upload the report to Codecov for the merge commit.
 - **Publish on GitHub.** Generate the SHA-256 checksum from the checked package. Attach `<package>_<version>.tar.gz` and `<package>_<version>.tar.gz.sha256` as release assets.
-- **Deploy the site.** Pass the same `checked-package` artifact to **Deploy Site**.
+- **Deploy the site.** Start [Deploy Site](#deploy-site) on the published tag and wait up to 10 minutes for that run to succeed.
 - **Submit to CRAN if enabled.** When `SUBMIT_TO_CRAN` is `true`, a separate job downloads both assets, verifies the package against its checksum and submits it to CRAN.
 
 ## Dependabot

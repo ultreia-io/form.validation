@@ -70,7 +70,8 @@ Reads all CSV columns as text. Each directory level receives files.csv,
 issues.csv and execution.csv and an HTML overview. Validation findings and
 execution problems remain separate. Grouped findings show occurrences and
 affected files; their identity includes model/rules versions and caller metadata.
-Individual reports and prepared \code{evidence.json} must already exist below
+Generate individual reports with \code{standalone = FALSE} first. Their CSV files
+and prepared \code{evidence.json} must already exist below
 directory, at descriptor paths. Evidence is reused, never extracted from CSV.
 No input workbook is read, copied or revalidated. Existing outputs are refused.
 }
